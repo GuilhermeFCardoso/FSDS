@@ -23,6 +23,7 @@ namespace FABSim.Game
         GameObject modelRoot;
         float modelLen = 15;
         string aviso;
+        Plano plano;
         readonly List<string> missoesVis = new List<string>();
 
         void Start()
@@ -108,8 +109,10 @@ namespace FABSim.Game
             ShowModel();
             if (Tela == 0) BuildAeronave();
             else if (Tela == 1) BuildArmamento();
-            else BuildMissao();
-            passo.text = (Tela == 0 ? "1 de 3 · Aeronave" : Tela == 1 ? "2 de 3 · Armamento" : "3 de 3 · Missão") + "      ↑↓ / D-pad escolher    ←→ alterar    Enter / A avançar    Esc / B voltar";
+            else if (Tela == 2) BuildMissao();
+            else BuildPlano();
+            int telas = Livre ? 4 : 3;
+            passo.text = $"{Tela + 1} de {telas} · " + (Tela == 0 ? "Aeronave" : Tela == 1 ? "Armamento" : Tela == 2 ? "Missão" : "Plano de voo") + "      ↑↓ / D-pad escolher    ←→ alterar    Enter / A avançar    Esc / B voltar";
         }
 
         void ShowModel()
@@ -271,16 +274,53 @@ namespace FABSim.Game
             }
             right.Add(box);
             if (forced) Lbl(right, "Esta missão exige dificuldade Veterano: F-22 Raptor em combate.", 14, Amb).style.marginTop = 8;
-            var go = new Label("DECOLAR") { };
-            go.style.fontSize = 24; go.style.color = Color.black; go.style.backgroundColor = Verde; go.style.unityTextAlign = TextAnchor.MiddleCenter; go.style.height = 54; go.style.marginTop = 18; go.style.unityFontStyleAndWeight = FontStyle.Bold;
+            Botao(right, Livre ? "PLANEJAR VOO" : "DECOLAR", Verde);
+        }
+
+        static bool Livre => GameSession.MissaoId == "voo-livre";
+
+        void Botao(VisualElement parent, string texto, Color fundo)
+        {
+            var go = new Label(texto);
+            go.style.fontSize = 24; go.style.color = Color.black; go.style.backgroundColor = fundo; go.style.unityTextAlign = TextAnchor.MiddleCenter; go.style.height = 54; go.style.marginTop = 18; go.style.unityFontStyleAndWeight = FontStyle.Bold; go.style.flexShrink = 0;
             go.RegisterCallback<ClickEvent>(_ => Next());
-            right.Add(go);
+            parent.Add(go);
+        }
+
+        void BuildPlano()
+        {
+            plano = Planejamento.Calcular();
+            var d = Planejamento.Desempenho;
+            Lbl(left, "Plano de voo", 24, Color.white, true, 10);
+            string Nome(string icao) => icao + " · " + BaseDb.Find(icao).nome;
+            string[] campos = { "Origem", "Destino", "Combustível na decolagem", "Reabastecimento" };
+            string[] valores = { Nome(Planejamento.Origem), Nome(Planejamento.Destino), $"{Planejamento.Fracao * 100:0}%  ({plano.Combustivel:0} kg)", Planejamento.NomeModo(Planejamento.Modo) };
+            for (int i = 0; i < campos.Length; i++)
+            {
+                int campo = i;
+                var r = Row(left, row == i, i, () => Planejamento.Mover(campo, 1));
+                Lbl(r, campos[i], 13, new Color(.65f, .72f, .8f));
+                Lbl(r, "‹  " + valores[i] + "  ›", 17, Color.white, true);
+            }
+            Lbl(left, $"Cruzeiro: {d.Velocidade * 3.6:0} km/h a {d.Altitude:0} m · consumo {d.ConsumoKgH:0} kg/h · alcance com esta carga {d.Alcance(plano.Combustivel) / 1000:0} km", 14, new Color(.72f, .8f, .88f)).style.marginTop = 8;
+            if (!Planejamento.PodeTanque) Lbl(left, "Encontro com avião tanque disponível apenas no F-39E.", 13, new Color(.55f, .62f, .7f)).style.marginTop = 4;
+
+            Lbl(right, "Resumo", 27, Color.white, true, 8);
+            var scroll = new ScrollView(); scroll.style.flexGrow = 1; right.Add(scroll);
+            foreach (var leg in plano.Pernas) Stat(scroll, $"{leg.De} → {leg.Para}", $"{leg.Distancia / 1000:0} km · {Rota.Tempo(leg.Tempo)} · chega com {Math.Max(0, leg.Chegada):0} kg");
+            Stat(scroll, "Distância total", $"{plano.Distancia / 1000:0} km");
+            Stat(scroll, "Tempo estimado", Rota.Tempo(plano.Tempo));
+            Stat(scroll, "Pousos de reabastecimento", plano.Paradas.Count.ToString());
+            if (plano.Tanque != null) Stat(scroll, "Encontro com o KC-390", $"{plano.Tanque.Lat:0.00}, {plano.Tanque.Lon:0.00} a 6.100 m");
+            if (!plano.Viavel) Lbl(right, plano.Aviso, 16, Verm, true).style.marginTop = 8;
+            Botao(right, "DECOLAR", plano.Viavel ? Verde : new Color(.4f, .45f, .5f));
         }
 
         public void Next()
         {
             if (Tela == 1 && aviso != null) return;
-            if (Tela == 2) { titulo.text = "Carregando…"; SceneManager.LoadScene("Voo"); return; }
+            if (Tela == 3 && !plano.Viavel) return;
+            if (Tela == 3 || (Tela == 2 && !Livre)) { titulo.text = "Carregando…"; SceneManager.LoadScene("Voo"); return; }
             Tela++; row = 0;
             Build();
         }
@@ -296,6 +336,7 @@ namespace FABSim.Game
                 if (p == null || p.Length == 0) return;
                 row = (row + d + p.Length) % p.Length;
             }
+            else if (Tela == 3) row = (row + d + 4) % 4;
             else
             {
                 int i = missoesVis.IndexOf(GameSession.MissaoId);
@@ -316,6 +357,7 @@ namespace FABSim.Game
                 int i = Array.IndexOf(GameSession.Dificuldades, GameSession.Dificuldade);
                 GameSession.Dificuldade = GameSession.Dificuldades[(i + d + 3) % 3];
             }
+            else if (Tela == 3) Planejamento.Mover(row, d);
             else return;
             Build();
         }

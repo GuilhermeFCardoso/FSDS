@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
-// FAB_AUTOTEST: 1 = decolagem e combate, 2 = miras contra alvos no solo, 3 = saguao ate o voo, 4 = reabastecimento, 5 = cabine e mapa, 6 = rapto noturno, 7 = reverso e corte de motor, 8 = menu do A no D-pad
+// FAB_AUTOTEST: 1 = decolagem e combate, 2 = miras contra alvos no solo, 3 = saguao ate o voo, 4 = reabastecimento, 5 = cabine e mapa, 6 = rapto noturno, 7 = reverso e corte de motor, 8 = menu do A no D-pad, 9 = engasgos em voo
 [InitializeOnLoad]
 public static class FabAutoTest
 {
@@ -101,11 +101,84 @@ public static class FabAutoTest
         if (f == null || !f.Ready) return;
         var k = f.GetComponent<Combate>();
         if (f.S.Crashed.Length > 0 && !k.Sess.Invuln) { W(State(f)); Tela("98_falha"); Finish(3, "queda: " + f.S.Crashed); return; }
-        if (Mode == "8") TickMenu(f, k, now);
+        if (Mode == "9") TickPerf(f, now);
+        else if (Mode == "8") TickMenu(f, k, now);
         else if (Mode == "7") TickMotor(f, now);
         else if (Mode == "6") TickRapto(f, k, now);
         else if (Mode == "4" || Mode == "5") TickCabine(f, k, now);
         else if (Mode == "2") TickSights(f, k, now); else TickCombat(f, k, now);
+    }
+
+    static readonly System.Collections.Generic.List<(float ms, bool shift, bool sky)> quadros = new System.Collections.Generic.List<(float, bool, bool)>();
+    static int ultimoQuadro, desenhos, soltos;
+    static float pior;
+    static Vector3 posAnterior;
+    static float ceuAnterior;
+
+    static void TickPerf(FlightController f, double now)
+    {
+        double dt = now - phaseT;
+        var s = f.S;
+        if (phase == 0)
+        {
+            // Mede, no instante do desenho, se a camera esta junto do aviao.
+            UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += (_, c) =>
+            {
+                if (c != f.cam || phase != 2) return;
+                float d = (c.transform.position - f.model.position).magnitude;
+                desenhos++;
+                if (d > 500) { soltos++; pior = Mathf.Max(pior, d); }
+            };
+            f.ThrottleOverride = 1;
+            // FAB_PERF_POS=lat,lon permite medir o trafego numa regiao com cobertura.
+            var onde = Environment.GetEnvironmentVariable("FAB_PERF_POS")?.Split(',');
+            double la = onde != null ? double.Parse(onde[0], System.Globalization.CultureInfo.InvariantCulture) / 57.29578 : s.Lat;
+            double lo = onde != null ? double.Parse(onde[1], System.Globalization.CultureInfo.InvariantCulture) / 57.29578 : s.Lon;
+            f.Teleport(la, lo, s.Z + 1800, s.Diag.Hdg / 57.29578, 220);
+            phase = 1; phaseT = now;
+            return;
+        }
+        if (phase < 3) Hold(f, 8 * Math.Sin(now * 0.35)); else Level(f);
+        if (Time.frameCount == ultimoQuadro) return;
+        ultimoQuadro = Time.frameCount;
+        var vol = UnityEngine.Object.FindFirstObjectByType<UnityEngine.Rendering.Volume>();
+        float ceu = vol.profile.TryGet(out UnityEngine.Rendering.HighDefinition.VisualEnvironment env) ? env.planetCenter.value.y : 0;
+        bool shift = (f.model.position - posAnterior).magnitude > 500, sky = ceu != ceuAnterior;
+        posAnterior = f.model.position; ceuAnterior = ceu;
+        if (phase == 1) { if (dt > 20) { quadros.Clear(); phase = 2; phaseT = now; } return; }
+        quadros.Add((Time.unscaledDeltaTime * 1000, shift, sky));
+        if (phase == 3) { if (dt > 1.5) { UnityEngine.Object.FindFirstObjectByType<Hud>().Mapa.Alternar(); phase = 4; phaseT = now; } return; }
+        if (phase == 4) { if (dt > 10) { Tela("p2_mapa"); phase = 5; phaseT = now; } return; }
+        if (phase == 5)
+        {
+            if (dt < 1.5) return;
+            var k = f.GetComponent<Combate>();
+            UnityEngine.Object.FindFirstObjectByType<Hud>().Mapa.Fechar();
+            Trafego.Voo perto = null;
+            if (k.Trafego != null)
+                foreach (var v in k.Trafego.Voos)
+                    if (v.Pos.Z > 2500 && (perto == null || Cm.Dist(v.Pos, k.Sess.Pl.Pos) < Cm.Dist(perto.Pos, k.Sess.Pl.Pos))) perto = v;
+            if (perto == null) { Finish(0, "perf ok, sem trafego para fotografar"); return; }
+            var dir = Cm.Norm(perto.Vel);
+            var atras = perto.Pos - dir * 140 + new V3(0, 0, 12);
+            k.FromEnu(atras, out double a, out double o);
+            f.Teleport(a / 57.29578, o / 57.29578, atras.Z, Math.Atan2(dir.X, dir.Y), Math.Max(perto.Vel.Length, 110));
+            W($"ao lado do voo real {perto.Nome} {perto.Tipo} a {perto.Pos.Z:0} m");
+            phase = 6; phaseT = now;
+            return;
+        }
+        if (phase == 6) { if (dt > 1.2) { Tela("p3_trafego"); phase = 7; phaseT = now; } return; }
+        if (phase == 7) { if (dt > 1.5) Finish(0, "perf ok"); return; }
+        if (dt < 60) return;
+        var ord = quadros.ConvertAll(q => q.ms); ord.Sort();
+        float P(double p) => ord[(int)((ord.Count - 1) * p)];
+        double Media(Predicate<(float ms, bool shift, bool sky)> c) { var l = quadros.FindAll(c); double t = 0; foreach (var q in l) t += q.ms; return l.Count > 0 ? t / l.Count : 0; }
+        W($"quadros {ord.Count} mediana {P(0.5):0.0} p99 {P(0.99):0.0} p999 {P(0.999):0.0} max {P(1):0.0} ms | acima de 33 ms: {quadros.FindAll(q => q.ms > 33).Count}");
+        W($"quadros desenhados {desenhos}, com a camera longe do aviao: {soltos} (pior {pior:0} m)");
+        W($"trafego real: {f.GetComponent<Combate>().Trafego?.Total ?? -1} aeronaves");
+        W($"trocas de origem {quadros.FindAll(q => q.shift).Count} (media {Media(q => q.shift):0.0} ms) | atualizacoes do ceu {quadros.FindAll(q => q.sky).Count} (media {Media(q => q.sky):0.0} ms) | sem nenhum {Media(q => !q.sky && !q.shift):0.0} ms | {State(f)}");
+        Tela("p1_voo");
+        phase = 3; phaseT = now;
     }
 
     static Gamepad padTeste;
@@ -152,6 +225,7 @@ public static class FabAutoTest
     }
 
     static double v0;
+    static bool planoFotografado;
 
     static void TickMotor(FlightController f, double now)
     {
@@ -281,8 +355,15 @@ public static class FabAutoTest
             case 2: Step("s1_armamento", () => s.Next()); break;
             case 3: Step("s2_missao", () => s.Next()); break;
             case 4:
+                // No voo livre ainda ha a tela do plano de voo.
+                if (s != null && s.Tela == 3) { if (dt < 4) break; if (!planoFotografado) { Tela("s3_plano"); planoFotografado = true; phaseT = now - 2.5; break; } s.Next(); phaseT = now; break; }
                 var f = UnityEngine.Object.FindFirstObjectByType<FlightController>();
-                if (f != null && f.Ready) { W("voo carregado pelo saguão: " + State(f)); phase++; phaseT = now; }
+                if (f != null && f.Ready)
+                {
+                    var plano = f.GetComponent<Combate>().Plano;
+                    W("voo carregado pelo saguão: " + State(f) + (plano != null ? $" | plano {plano.Origem.Nome}-{plano.Destino.Nome} {plano.Distancia / 1000:0} km, paradas {plano.Paradas.Count}, tanque {plano.Tanque != null}, reab {f.GetComponent<Combate>().Reab != null}, comb {f.S.Fuel:0}, rota {Rota.Pontos.Count}" : ""));
+                    phase++; phaseT = now;
+                }
                 break;
             case 5: if (dt > 3) { Tela("s3_voo"); phase++; phaseT = now; } break;
             case 6: if (dt > 2) Finish(0, "saguão completo"); break;

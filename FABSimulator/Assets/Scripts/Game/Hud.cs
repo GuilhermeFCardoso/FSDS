@@ -166,6 +166,7 @@ namespace FABSim.Game
                     DrawHudFlight();
                     DrawWeapons();
                     DrawContacts();
+                    DrawTrafego();
                     DrawStatus();
                     DrawScope();
                     DrawNav();
@@ -474,6 +475,19 @@ namespace FABSim.Game
             Txt($"PONTOS {sess.Score}", new Vector2(30, 188), 15, GD, TextAnchor.MiddleLeft);
         }
 
+        void DrawTrafego()
+        {
+            if (K.Trafego == null) return;
+            foreach (var v in K.Trafego.Voos)
+            {
+                double d = Cm.Dist(v.Pos, K.Sess.Pl.Pos);
+                if (d > 30000 || !Proj(K.World(v.Pos), out var p) || p.x < 0 || p.x > W || p.y < 0 || p.y > H) continue;
+                var c = new Color(0.9f, 0.95f, 1f, 0.8f);
+                Ring(p, 6, c, 1.2f);
+                Txt($"{v.Nome} {v.Tipo}  {d / 1000:0} km", p + new Vector2(0, -16), 13, c);
+            }
+        }
+
         void DrawScope()
         {
             var s = K.Sess;
@@ -507,6 +521,7 @@ namespace FABSim.Game
                 Box(q, 3.5f, 3.5f, BL, 1.2f);
             }
             foreach (var m in s.Missiles) { if (m.Team == Team.Red) { var q = Plot(m.Pos); if (Inside(q)) Dot(q, 2.5f, AM); } }
+            if (K.Trafego != null) foreach (var v in K.Trafego.Voos) { var q = Plot(v.Pos); if (Inside(q)) Dot(q, 2f, Color.white); }
             for (int i = Rota.Ativo; i < Rota.Pontos.Count; i++)
             {
                 var q = Plot(K.ToEnu(Rota.Pontos[i].Lat * Mathf.Deg2Rad, Rota.Pontos[i].Lon * Mathf.Deg2Rad, 0));
@@ -656,6 +671,19 @@ namespace FABSim.Game
                 Dot(q, 7, G); Ring(q, 12, G, 2);
                 Txt("KC-390 TANQUE", q + new Vector2(1, -19), 14, Color.black);
                 Txt("KC-390 TANQUE", q + new Vector2(0, -20), 14, G);
+            }
+            if (K.Trafego != null)
+            {
+                foreach (var voo in K.Trafego.Voos)
+                {
+                    var q = Enu(voo.Pos);
+                    if (q.x < 0 || q.x > W || q.y < 40 || q.y > H) continue;
+                    float a = (float)(voo.Rumo * Math.PI / 180);
+                    Vector2 Ponta(float ang, float r) => q + new Vector2(Mathf.Sin(a + ang), -Mathf.Cos(a + ang)) * r;
+                    Line(Ponta(0, 9), Ponta(2.5f, 7), Color.black, 2.5f); Line(Ponta(0, 9), Ponta(-2.5f, 7), Color.black, 2.5f); Line(Ponta(2.5f, 7), Ponta(-2.5f, 7), Color.black, 2.5f);
+                    if (mapa.Zoom >= 8) Txt($"{voo.Nome} {voo.Pos.Z * 3.281 / 100:0}", q + new Vector2(0, 17), 12, Color.black);
+                }
+                Txt($"{K.Trafego.Total} aeronaves reais · {Trafego.Credito}", new Vector2(12, H - 52), 13, Color.black, TextAnchor.MiddleLeft);
             }
             var home = Enu(sess.Home);
             Ring(home, 9, BL, 2.5f); Txt("POUSO", home + new Vector2(0, 18), 13, BL);

@@ -100,7 +100,7 @@ namespace FABSim.Core
         public double Clb, Clp, Clr, Clda, Cldr;
         public double Cnb, Cnr, Cnp, Cndr, Cnda;
         public double CYb, CYdr;
-        public double TrimAuth = 0.5;
+        public double TrimAuth = 0.5, AlphaMax;
         public ControlLaw Control = ControlLaw.Direct;
         public FbwDef Fbw;
         public double[] FlapNotches = { 0 };
@@ -388,6 +388,14 @@ namespace FABSim.Core
                 deC = Clamp(ctl.Pitch * ka * ac.GainE + ctl.Trim * ac.TrimAuth, -1, 1);
                 daCmd = ctl.Roll * ka * ac.GainA;
                 drC = ctl.Assist && !s.Contact && qbar > 600 ? YawLaw(4, daCmd) : ctl.Yaw * (s.Contact ? 1 : ka * ac.GainR);
+            }
+            // Limitador de angulo de ataque: puxar o manche todo entrega a sustentacao maxima sem estolar, em qualquer atitude.
+            if (ac.AlphaMax > 0 && !s.Contact && V > 15)
+            {
+                double lim = ac.AlphaMax + ac.DAsf * f;
+                double qPath = G * (s.Diag.Nz - Math.Cos(eTheta) * Math.Cos(ePhi)) / Vc + p * Math.Tan(beta);
+                double Elev(double alvo) => Clamp((ac.Iy * 8 * (qPath + 4 * (alvo - alpha) - q) / (qbEff * ac.S * ac.C) - cm0) / Cmde, -1, 1);
+                deC = Math.Max(Math.Min(deC, Elev(lim)), Elev(-0.7 * lim));
             }
             double Kd(double x, double c, double tau) => x + (c - x) * (1 - Math.Exp(-dt / tau));
             s.De = Kd(s.De, deC, 0.07);

@@ -12,7 +12,7 @@ namespace FABSim.Core
 
         public static AircraftDef F39E() => new AircraftDef
         {
-            Id = "f39e", Name = "F-39E Gripen",
+            Id = "f39e", Name = "F-39E Gripen", AlphaMax = 0.45,
             Mass0 = 8000, FuelMax = 3400, S = 30, B = 8.6, C = 4.5, Ix = 15000, Iy = 120000, Iz = 130000,
             CL0 = 0.05, CLa = 3.4, AStall = 0.6,
             CD0 = 0.017, K = 0.17, DCLf = 0.25, DCDf = 0.025, DCmf = -0.03, DAsf = 0,
@@ -35,7 +35,7 @@ namespace FABSim.Core
 
         public static AircraftDef A29() => new AircraftDef
         {
-            Id = "a29", Name = "A-29 Super Tucano",
+            Id = "a29", Name = "A-29 Super Tucano", AlphaMax = 0.205,
             Mass0 = 3300, FuelMax = 600, S = 19.4, B = 11.14, C = 1.84, Ix = 4800, Iy = 8200, Iz = 11300,
             CL0 = 0.28, CLa = 4.8, AStall = 0.28,
             CD0 = 0.016, K = 0.058, DCLf = 0.7, DCDf = 0.07, DCmf = -0.07, DAsf = -0.02,
@@ -56,7 +56,7 @@ namespace FABSim.Core
 
         public static AircraftDef KC390() => new AircraftDef
         {
-            Id = "kc390", Name = "KC-390 Millennium",
+            Id = "kc390", Name = "KC-390 Millennium", AlphaMax = 0.2,
             Mass0 = 46000, FuelMax = 23000, S = 125, B = 35.05, C = 3.9, Ix = 5.5e6, Iy = 1.0e7, Iz = 1.35e7,
             CL0 = 0.22, CLa = 5.2, AStall = 0.27,
             CD0 = 0.025, K = 0.044, DCLf = 1.25, DCDf = 0.13, DCmf = -0.08, DAsf = 0, FlapExp = 0.5,

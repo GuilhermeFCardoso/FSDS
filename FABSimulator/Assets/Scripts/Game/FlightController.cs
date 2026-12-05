@@ -33,7 +33,7 @@ namespace FABSim.Game
         public double Fps => smoothFps;
         public double? PitchOverride, ThrottleOverride;
         public bool ReverseOverride;
-        public void SetCockpit(bool on) { Cockpit = on; ApplyPose(); LateUpdate(); }
+        public void SetCockpit(bool on) { Cockpit = on; ApplyPose(); Enquadrar(); }
         public bool ProbeOut { get; set; }
         public bool AutoPilot { get; private set; }
         public bool LandingLight { get; private set; }
@@ -58,6 +58,8 @@ namespace FABSim.Game
         Combate combate;
         Light farol;
         double apAlt, apHdg, apInt;
+        Vector3 posAnterior;
+        Vector2 ancoraNuvens;
         float panYaw, olharCima;
         readonly List<BuiltRunway> runways = new List<BuiltRunway>();
         readonly HashSet<string> builtBases = new HashSet<string>();
@@ -74,9 +76,12 @@ namespace FABSim.Game
         void Awake()
         {
             aircraftId = GameSession.AircraftId;
+            // O Cesium avisa a cada malha de fisica; capturar a pilha de cada aviso engasga o jogo.
+            Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);
             combate = GetComponent<Combate>();
             var missao = GameData.Missao(GameSession.MissaoId);
             if (missao != null) baseIcao = missao.base_de_saida;
+            if (missao != null && missao.id == "voo-livre") baseIcao = Planejamento.Origem;
             anchor = model.GetComponent<CesiumGlobeAnchor>();
             anchor.adjustOrientationForGlobeWhenMoving = false;
             anchor.detectTransformChanges = false;
@@ -92,6 +97,7 @@ namespace FABSim.Game
             terrain.ionAccessToken = token;
             foreach (var overlay in terrain.GetComponents<CesiumIonRasterOverlay>()) overlay.ionAccessToken = token;
             terrain.gameObject.SetActive(true);
+            gameObject.AddComponent<PosOrigem>();
         }
 
         async void Start()
@@ -216,13 +222,27 @@ namespace FABSim.Game
             Ctl.Pitch = Cm.Clamp((thetaCmd - theta) * 4 + apInt - S.W.Y * 1.2, -0.8, 0.8);
         }
 
+        // As nuvens do HDRP sao presas a origem da Unity: quando o Cesium a reposiciona, o centro do planeta
+        // acompanha o deslocamento para o ceu nao saltar. Longe demais o planeta inclinaria, entao recomeca.
+        bool AcompanharOrigem()
+        {
+            Vector3 salto = model.position - posAnterior;
+            posAnterior = model.position;
+            if (salto.magnitude < 900) return false;
+            ancoraNuvens += new Vector2(salto.x, salto.z);
+            if (ancoraNuvens.magnitude > 40000) ancoraNuvens = Vector2.zero;
+            return true;
+        }
+
         void UpdateSky()
         {
-            if (skyEnv == null || Math.Abs(S.Z - skyAlt) < 25) return;
+            bool saltou = AcompanharOrigem();
+            if (skyEnv == null || (!saltou && Math.Abs(S.Z - skyAlt) < 25)) return;
             skyAlt = S.Z;
-            float seaWorld = (float)(model.position.y - S.Z);
+            float raio = skyEnv.planetRadius.value;
+            float seaWorld = (float)(model.position.y - S.Z) + ancoraNuvens.sqrMagnitude / (2000f * raio);
             skyEnv.centerMode.Override(VisualEnvironment.PlanetMode.Manual);
-            skyEnv.planetCenter.Override(new Vector3(0, -skyEnv.planetRadius.value + seaWorld / 1000f, 0));
+            skyEnv.planetCenter.Override(new Vector3(ancoraNuvens.x / 1000f, -raio + seaWorld / 1000f, ancoraNuvens.y / 1000f));
             if (skyFog != null) { skyFog.baseHeight.Override(seaWorld); skyFog.maximumHeight.Override(seaWorld + 6000f); }
         }
 
@@ -269,7 +289,6 @@ namespace FABSim.Game
             if (ReverseOverride) Ctl.Reverse = true;
             if (Input.ToggleCamera) Cockpit = !Cockpit;
             if (frame % 240 == 0) BuildNearbyBases();
-            UpdateSky();
             if (Paused) return;
             if (S.Crashed.Length == 0)
             {
@@ -301,9 +320,10 @@ namespace FABSim.Game
             }
         }
 
-        void LateUpdate()
+        public void Enquadrar()
         {
             if (!Ready || cam == null) return;
+            UpdateSky();
             float dt = Time.unscaledDeltaTime;
             FlightModel.Euler(S.Q, out _, out double theta, out double psi);
             lookYaw = Mathf.Lerp(lookYaw, (float)Input.LookYaw * 2.3f, 1 - Mathf.Exp(-dt * 8));
@@ -337,6 +357,16 @@ namespace FABSim.Game
             cam.transform.position = model.position - dir * dist;
             cam.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
         }
+    }
+
+    // A camera e o ceu sao posicionados depois que o Cesium reposiciona a origem (LateUpdate de ordem 0);
+    // antes disso, um quadro saia desenhado a 2 km do aviao.
+    [DefaultExecutionOrder(5)]
+    public sealed class PosOrigem : MonoBehaviour
+    {
+        FlightController voo;
+        void Awake() => voo = GetComponent<FlightController>();
+        void LateUpdate() => voo.Enquadrar();
     }
 
     public static class FlameBuilder

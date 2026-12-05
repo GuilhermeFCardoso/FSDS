@@ -89,3 +89,7 @@ Itens aprovados em 2026-11-02 (ainda não baixados). Atribuição exigida em cr�
 | Ala do F-39E (reserva, livre) | Saab Jas 39 Gripen | urgo | CC BY 4.0 (conferido na página do Sketchfab em 2026-11-02) | https://sketchfab.com/3d-models/3c90b2acdf204599b45bf91a09740be9 |
 | Navio (fragata Tamandaré) | Tamandare Frigate | ammar_ssr (re-upload: a descrição diz "not mine") | CC BY 4.0 (não confiável: autoria original desconhecida; só uso pessoal, não distribuir nem comercializar). Versão em uso: helicóptero removido (obra derivada, 966 mil polígonos) | https://sketchfab.com/3d-models/8443b68bc2a847b0a5fcd039ba24ef7f |
 | Foto cabine KC-390 | KC-390 cockpit.png | Fernando Xavier | CC BY-SA 4.0 (obras derivadas também em BY-SA) | https://commons.wikimedia.org/wiki/File:KC-390_cockpit.png |
+
+## Tráfego aéreo em tempo real
+
+Posições ADS-B de [adsb.lol](https://adsb.lol) (dados sob ODbL 1.0), com [adsb.fi](https://adsb.fi) como reserva (uso pessoal e não comercial). O jogo consulta a região onde o avião está voando a cada 12 s.

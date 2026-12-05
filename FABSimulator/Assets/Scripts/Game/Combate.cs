@@ -21,6 +21,9 @@ namespace FABSim.Game
         public readonly List<string> Toasts = new List<string>();
         public double AmeacaKm { get; private set; } = AmeacaInicialKm;
         public Reabastecimento Reab { get; private set; }
+        public Trafego Trafego { get; private set; }
+        public Plano Plano { get; private set; }
+        int proximaParada;
         public AtivoDef Ativo => Missao?.ativos_a_proteger != null && Missao.ativos_a_proteger.Length > 0 ? Missao.ativos_a_proteger[0] : null;
         public string Falha { get; private set; }
         public bool Encerrada { get; private set; }
@@ -123,6 +126,8 @@ namespace FABSim.Game
         {
             lat0 = b.lat * Math.PI / 180; lon0 = b.lon * Math.PI / 180; cosLat0 = Math.Cos(lat0); baseElev = b.elevacao_m;
             Missao = GameData.Missao(GameSession.MissaoId) ?? GameData.Missao("voo-livre");
+            if (Missao.id == "voo-livre") Plano = Planejamento.Calcular();
+            if (Plano?.Tanque != null) Missao = GameData.ComTanque(Missao, Plano.Tanque.Lat, Plano.Tanque.Lon, Plano.Destino.Nome);
             load = GameSession.BuildLoadout();
             var spec = BuildSpec(Missao, b, rw);
             string dif = Missao.dificuldade_minima == "veterano" ? "veterano" : GameSession.Dificuldade;
@@ -135,18 +140,51 @@ namespace FABSim.Game
             Radio = new RadioDirector(this, b, rw);
             if (Missao.Noite) F.Noite();
             if (Missao.Rapto) Radio.Diz("Controle", $"{{indicativo}}, alerta máximo. Helicópteros dos EUA decolaram {origemRapto} rumo a Brasília. Querem o presidente. Decole e intercepte.");
+            double capacidade = F.Ac.FuelMax + GameSession.ExtraFuel();
+            if (Plano != null) CarregarPlano(capacidade);
             if (Missao.Reabastecer)
             {
-                double capacidade = F.Ac.FuelMax + GameSession.ExtraFuel();
-                F.S.Fuel = capacidade * Missao.CombustivelFrac;
+                if (Plano == null) F.S.Fuel = capacidade * Missao.CombustivelFrac;
                 Reab = new Reabastecimento(this, F, Missao, capacidade);
-                var destino = BaseDb.Find(Missao.Destino);
-                Rota.Limpar();
-                Rota.Pontos.Add(new PontoRota { Lat = Missao.EncontroLat, Lon = Missao.EncontroLon, Nome = "REVO" });
-                Rota.Pontos.Add(new PontoRota { Lat = destino.lat, Lon = destino.lon, Nome = destino.icao });
+                if (Plano == null)
+                {
+                    var destino = BaseDb.Find(Missao.Destino);
+                    Rota.Limpar();
+                    Rota.Pontos.Add(new PontoRota { Lat = Missao.EncontroLat, Lon = Missao.EncontroLon, Nome = "REVO" });
+                    Rota.Pontos.Add(new PontoRota { Lat = destino.lat, Lon = destino.lon, Nome = destino.icao });
+                }
             }
+            if (spec.SemInimigos) Trafego = new Trafego(this, F);
             Audio.Bind(F);
             started = true;
+        }
+
+        void CarregarPlano(double capacidade)
+        {
+            F.S.Fuel = Plano.Combustivel;
+            Rota.Limpar();
+            if (Plano.Pernas.Count == 0) return;
+            if (Plano.Tanque != null) Rota.Pontos.Add(new PontoRota { Lat = Plano.Tanque.Lat, Lon = Plano.Tanque.Lon, Nome = "REVO" });
+            foreach (var a in Plano.Paradas) Rota.Pontos.Add(new PontoRota { Lat = a.Lat, Lon = a.Lon, Nome = a.Nome });
+            Rota.Pontos.Add(new PontoRota { Lat = Plano.Destino.Lat, Lon = Plano.Destino.Lon, Nome = Plano.Destino.Nome });
+            Radio.Diz("Controle", $"{{indicativo}}, plano de voo para {Plano.Destino.Nome} aceito: {Plano.Distancia / 1000:0} quilômetros, tempo estimado {Rota.Tempo(Plano.Tempo)}.");
+        }
+
+        bool PousadoEm(double lat, double lon) => F.S.Contact && Sess.Pl.Spd < 3 && Rota.Dist(F.S.Lat * 180 / Math.PI, F.S.Lon * 180 / Math.PI, lat, lon) < 6000;
+
+        void ChecarPlano()
+        {
+            if (Plano == null || Encerrada || Plano.Pernas.Count == 0) return;
+            if (proximaParada < Plano.Paradas.Count)
+            {
+                var parada = Plano.Paradas[proximaParada];
+                if (!PousadoEm(parada.Lat, parada.Lon)) return;
+                proximaParada++;
+                F.S.Fuel = F.Ac.FuelMax + GameSession.ExtraFuel();
+                Toasts.Add($"Reabastecido em {parada.Nome}");
+                Radio.Diz("Torre", "{indicativo}, reabastecimento concluído. Siga para a próxima perna quando pronto.");
+            }
+            else if (PousadoEm(Plano.Destino.Lat, Plano.Destino.Lon) && Rota.Dist(Plano.Origem.Lat, Plano.Origem.Lon, Plano.Destino.Lat, Plano.Destino.Lon) > 12000) Encerrar(null);
         }
 
         void SyncPlayer()
@@ -183,7 +221,9 @@ namespace FABSim.Game
             if (F.S.Crashed.Length > 0) { Sess.Pl.Alive = false; if (!Encerrada) { fx.Explosion(Sess.Pl.Pos, 16); Audio.Boom(1); } Encerrar(F.S.Crashed); }
             UpdateThreat(dt);
             Reab?.Atualizar(dt);
-            if (Reab != null && !Encerrada && F.S.Contact && Sess.Pl.Spd < 3)
+            Trafego?.Atualizar(dt);
+            ChecarPlano();
+            if (Plano == null && Reab != null && !Encerrada && F.S.Contact && Sess.Pl.Spd < 3)
             {
                 var d = BaseDb.Find(Missao.Destino);
                 if (Rota.Dist(F.S.Lat * 180 / Math.PI, F.S.Lon * 180 / Math.PI, d.lat, d.lon) < 6000) Encerrar(Reab.Feito ? null : "Pouso no destino sem o reabastecimento em voo");

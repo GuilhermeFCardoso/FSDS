@@ -87,7 +87,7 @@ namespace FABSim.Game
                 missoes.Add(new MissaoDef
                 {
                     id = "voo-livre", titulo = "Voo Livre", tema = "sem inimigos", base_de_saida = "SBAN",
-                    briefing = "Voo livre sem inimigos a partir de Anápolis. Todas as bases mapeadas têm pista pronta para pouso.",
+                    briefing = "Voo livre sem inimigos. No próximo passo monte o plano de voo: origem, destino, combustível e reabastecimento. O tráfego aéreo real aparece no céu e no mapa.",
                     aeronaves_permitidas = new[] { "F-39E", "A-29", "KC-390" }, SemAla = true,
                 });
                 return missoes;
@@ -98,6 +98,18 @@ namespace FABSim.Game
         public static AeronaveArm Aeronave(string id) => Array.Find(Armamento.aeronaves, a => a.id == JsonId(id));
         public static ArmaDef Arma(string id) => Array.Find(Armamento.armas, a => a.id == id);
         public static MissaoDef Missao(string id) => Missoes.Find(m => m.id == id);
+
+        // Copia da missao com encontro de reabastecimento, sem alterar a original.
+        public static MissaoDef ComTanque(MissaoDef m, double lat, double lon, string destino) => new MissaoDef
+        {
+            id = m.id, titulo = m.titulo, tema = m.tema, briefing = m.briefing, base_de_saida = m.base_de_saida, aeronaves_permitidas = m.aeronaves_permitidas, SemAla = true,
+            Reabastecer = true, EncontroLat = lat, EncontroLon = lon, Destino = destino,
+            objetivos = new[]
+            {
+                new ObjetivoDef { id = "p1", descricao = "Encontrar o KC-390 no ponto REVO e reabastecer.", obrigatorio = true },
+                new ObjetivoDef { id = "p2", descricao = "Pousar em " + destino + ".", obrigatorio = true },
+            },
+        };
     }
 
     public static class GameSession

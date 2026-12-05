@@ -105,7 +105,9 @@ namespace FABSim.Game
             go.AddComponent<MeshFilter>().sharedMesh = BuildMesh(r, midH);
             var mr = go.AddComponent<MeshRenderer>();
             var mat = new Material(Shader.Find("HDRP/Lit"));
-            mat.SetTexture("_BaseColorMap", BuildTexture(rw, L, W));
+            // Os pixels sao calculados fora da thread principal para a pista nao engasgar o voo.
+            var pixels = await Task.Run(() => Pixels(rw, L, W));
+            mat.SetTexture("_BaseColorMap", BuildTexture(pixels));
             mat.SetFloat("_Smoothness", 0.15f);
             mr.sharedMaterial = mat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -146,9 +148,18 @@ namespace FABSim.Game
             return mesh;
         }
 
-        static Texture2D BuildTexture(RunwayData rw, double L, double W)
+        const int TW = 192, TH = 4096;
+
+        static Texture2D BuildTexture(Color32[] px)
         {
-            const int TW = 192, TH = 4096;
+            var tex = new Texture2D(TW, TH, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, anisoLevel = 16, filterMode = FilterMode.Trilinear };
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
+        static Color32[] Pixels(RunwayData rw, double L, double W)
+        {
             var px = new Color32[TW * TH];
             var rnd = new System.Random(rw.ident.GetHashCode());
             for (int i = 0; i < px.Length; i++)
@@ -209,10 +220,7 @@ namespace FABSim.Game
                     if (L > 1200) EndRect(450, sg * 7, 472, sg * 9);
                 }
             }
-            var tex = new Texture2D(TW, TH, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, anisoLevel = 16, filterMode = FilterMode.Trilinear };
-            tex.SetPixels32(px);
-            tex.Apply(true, true);
-            return tex;
+            return px;
         }
     }
 }
