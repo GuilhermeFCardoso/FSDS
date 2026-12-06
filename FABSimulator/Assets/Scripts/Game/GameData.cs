@@ -19,6 +19,7 @@ namespace FABSim.Game
     [Serializable]
     public class MissaoDef
     {
+        public ClimaDef clima;
         public string id, titulo, tema, briefing, base_de_saida, dificuldade_minima;
         public string[] aeronaves_permitidas;
         public AtivoDef[] ativos_a_proteger;
@@ -28,6 +29,7 @@ namespace FABSim.Game
         [NonSerialized] public string Destino;
         [NonSerialized] public double EncontroLat, EncontroLon, CombustivelFrac;
     }
+    [Serializable] public class ClimaDef { public double vento_kt; }
     [Serializable] public class MissoesFile { public MissaoDef[] missoes; }
 
     [Serializable] public class Fala { public string de, texto; }

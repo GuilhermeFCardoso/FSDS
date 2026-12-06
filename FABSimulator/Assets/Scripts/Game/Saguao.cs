@@ -22,6 +22,7 @@ namespace FABSim.Game
         Label titulo, passo;
         Vector3 mira;
         GameObject modelRoot;
+        AircraftRig vitrine;
         float modelLen = 15;
         string aviso;
         Plano plano;
@@ -124,7 +125,8 @@ namespace FABSim.Game
 
         void ShowModel()
         {
-            if (modelFor == acIdx) return;
+            GameSession.EnsureStations();
+            if (modelFor == acIdx) { vitrine?.Armar(GameSession.Stations); return; }
             modelFor = acIdx;
             if (modelRoot != null) Destroy(modelRoot);
             modelRoot = new GameObject("Vitrine");
@@ -132,7 +134,9 @@ namespace FABSim.Game
             string key = Ids[acIdx] == "a29" ? "A29" : Ids[acIdx] == "kc390" ? "KC390" : "F39E";
             var fit = ModelFit.Spawn(key, modelRoot.transform);
             var def = AircraftDb.Get(Ids[acIdx]).Prepare();
-            if (fit != null) AircraftRig.Build(fit, key, def).Apply(new FlightState(), 0);
+            vitrine = fit != null ? AircraftRig.Build(fit, key, def) : null;
+            vitrine?.Apply(new FlightState(), 0);
+            vitrine?.Armar(GameSession.Stations);
             // O enquadramento usa a diagonal, que e o que o aviao ocupa ao girar.
             modelLen = fit != null ? Mathf.Sqrt(fit.Length * fit.Length + (float)(def.B * def.B)) * 0.87f : 15;
             // Apoiado pelas rodas, como na pista: medir a malha erra, pois o F-39E traz geometria invisivel abaixo delas.
@@ -353,8 +357,8 @@ namespace FABSim.Game
 
         public void Back()
         {
-            if (Tela == Entrada) return;
-            row = Tela == Contribuicao ? 1 : 0;
+            if (Tela == Entrada || Capturando) return;
+            row = Tela == Contribuicao ? 2 : Tela == Configuracoes ? 1 : 0;
             Tela = Tela <= 0 ? Entrada : Tela - 1;
             Build();
         }
@@ -380,6 +384,7 @@ namespace FABSim.Game
 
         void Alter(int d)
         {
+            if (Tela == Configuracoes) { TrocarAba(d > 0); return; }
             if (Tela == 1)
             {
                 var p = GameData.Aeronave(GameSession.AircraftId).pontos_de_fixacao;
@@ -403,13 +408,14 @@ namespace FABSim.Game
             {
                 // Tudo proporcional ao comprimento: o chao e as aeronaves ficam na mesma altura da tela.
                 // Nas telas de entrada a camera mira a esquerda, deixando o aviao livre dos botoes.
-                float desvio = Tela == Entrada ? -0.31f : Tela == Contribuicao ? -0.44f : 0;
+                float desvio = Tela == Entrada ? -0.31f : Tela == Contribuicao || Tela == Configuracoes ? -0.44f : 0;
                 var alvo = new Vector3(modelLen * desvio, modelLen * 0.12f, 0);
                 float k = 1 - Mathf.Exp(-Time.deltaTime * 4);
                 mira = Vector3.Lerp(mira, alvo, k);
                 cam.transform.position = Vector3.Lerp(cam.transform.position, new Vector3(alvo.x, modelLen * 0.42f, -modelLen * 1.75f), k);
                 cam.transform.rotation = Quaternion.LookRotation(mira - cam.transform.position);
             }
+            if (AtualizarConfiguracao()) return;
             var pad = Gamepad.current; var kb = Keyboard.current;
             if (pad != null)
             {

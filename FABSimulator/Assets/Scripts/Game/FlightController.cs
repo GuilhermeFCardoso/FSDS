@@ -36,6 +36,12 @@ namespace FABSim.Game
         public void SetCockpit(bool on) { Cockpit = on; ApplyPose(); Enquadrar(); }
         public bool ProbeOut { get; set; }
         public bool AutoPilot { get; private set; }
+        public int ApAltFt { get; private set; }
+        public int ApKt { get; private set; }
+        public int ApProa { get; private set; }
+        public bool ApNav { get; private set; }
+        public bool ApAcel { get; private set; }
+        public bool TemPiloto => aircraftId != "a29";
         public bool LandingLight { get; private set; }
         public bool MasterArm { get; private set; } = true;
         public bool TemArmamento => aircraftId != "kc390";
@@ -44,10 +50,22 @@ namespace FABSim.Game
         public bool SemRetrovisor { get; set; }
         public AircraftRig Rig => rig;
         public FittedModel Fit => fit;
+        public double VentoDe { get; private set; }
+        public double VentoKt { get; private set; }
+        Env clima;
+
+        void SortearVento(double kt, double rumoPista)
+        {
+            VentoKt = kt > 0 ? kt : UnityEngine.Random.Range(3, 11);
+            VentoDe = (rumoPista + UnityEngine.Random.Range(-40f, 40f) + 360) % 360;
+            double ms = VentoKt / FlightModel.KT;
+            clima = new Env { Wn = -ms * Math.Cos(VentoDe * D2R), We = -ms * Math.Sin(VentoDe * D2R), Sigma = 0.2 + VentoKt * 0.05 };
+        }
+
         public void Teleport(double lat, double lon, double z, double hdg, double v)
         {
             double fuel = S.Fuel;
-            S = FlightModel.SpawnAir(Ac, lat, lon, z, groundZ, hdg, v);
+            S = FlightModel.SpawnAir(Ac, lat, lon, z, groundZ, hdg, v, env: clima);
             S.Fuel = fuel;
             Ctl.GearDown = false; Ctl.Parking = false;
             ApplyPose();
@@ -59,7 +77,7 @@ namespace FABSim.Game
         Retrovisor retrovisor;
         Combate combate;
         Light farol;
-        double apAlt, apHdg, apInt;
+        double apInt, apPot, apIas, apDv, apAlfa;
         Vector3 posAnterior;
         Vector2 ancoraNuvens;
         float panYaw, olharCima;
@@ -93,6 +111,7 @@ namespace FABSim.Game
             if (vol != null) { vol.profile.TryGet(out skyEnv); vol.profile.TryGet(out skyFog); }
             Ac = (aircraftId == "a29" ? AircraftDb.A29() : aircraftId == "kc390" ? AircraftDb.KC390() : AircraftDb.F39E()).Prepare();
             if (fit != null) rig = AircraftRig.Build(fit, aircraftId == "a29" ? "A29" : aircraftId == "kc390" ? "KC390" : "F39E", Ac);
+            if (rig != null) rig.Comando = Ctl;
             if (rig != null && rig.Espelhos.Count > 0) retrovisor = new Retrovisor(this, rig.Espelhos);
             string tokenPath = Path.Combine(Application.dataPath, "..", "cesium-ion-token.txt");
             string token = File.Exists(tokenPath) ? File.ReadAllText(tokenPath).Trim() : "";
@@ -116,6 +135,7 @@ namespace FABSim.Game
             georeference.SetOriginLongitudeLatitudeHeight(startLon * R2D, startLat * R2D, b.elevacao_m);
             anchor.longitudeLatitudeHeight = new double3(startLon * R2D, startLat * R2D, b.elevacao_m + 100);
             anchor.rotationEastUpNorth = Quaternion.Euler(0, (float)(startHdg * R2D), 0);
+            SortearVento(GameData.Missao(GameSession.MissaoId)?.clima?.vento_kt ?? 0, rw.rumo_verdadeiro);
             Status = $"Preparando as pistas de {b.nome}…";
             await BuildBase(b);
             groundZ = runways.Find(r => r.Data == rw).HeightAt(along);
@@ -157,6 +177,8 @@ namespace FABSim.Game
             }
             if (Input.ToggleEngine) { Ctl.EngineCut = !Ctl.EngineCut; Aviso(Ctl.EngineCut ? "Motor cortado" : "Partida do motor"); }
             if (Input.ToggleAp) AlternarPiloto();
+            if (Input.ApAlt != 0 || Input.ApVel != 0 || Input.ApRumo != 0) AjustarPiloto(Input.ApAlt, Input.ApVel, Input.ApRumo);
+            if (Input.ApModo) AlternarNav();
             if (Input.ToggleLight)
             {
                 LandingLight = !LandingLight;
@@ -185,13 +207,55 @@ namespace FABSim.Game
 
         public void AlternarPiloto()
         {
-            if (aircraftId == "a29") { Aviso("Piloto automático indisponível no A-29"); return; }
+            if (!TemPiloto) { Aviso("Piloto automático indisponível no A-29"); return; }
             if (S.Contact) { Aviso("Piloto automático só em voo"); return; }
-            AutoPilot = !AutoPilot;
-            FlightModel.Euler(S.Q, out _, out _, out apHdg);
-            apAlt = S.Z;
+            if (AutoPilot) { DesligarPiloto("A/P desligado"); return; }
+            AutoPilot = true;
+            FlightModel.Euler(S.Q, out _, out _, out double psi);
+            ApProa = Proa(psi * R2D);
+            ApAltFt = (int)Math.Round(S.Z * FlightModel.FT / 100) * 100;
+            ApKt = (int)Math.Round(S.Diag.Ias / 5) * 5;
+            ApNav = Rota.Atual != null;
+            LigarAcelerador();
             apInt = 0;
-            Aviso(AutoPilot ? (Rota.Atual != null ? "A/P ligado: seguindo a rota" : "A/P ligado: mantém proa e altitude") : "A/P desligado");
+            apAlfa = Cm.Clamp(S.Diag.Alpha, -0.1, 0.25);
+            Aviso(ApNav ? "A/P ligado: seguindo a rota" : "A/P ligado: proa, altitude e velocidade");
+        }
+
+        static int Proa(double graus) => ((int)Math.Round(graus) % 360 + 360) % 360;
+
+        void LigarAcelerador()
+        {
+            ApAcel = true;
+            apPot = Ctl.Throttle;
+            apIas = S.Diag.Ias;
+            apDv = 0;
+            Input.SoltarPotencia();
+        }
+
+        void DesligarPiloto(string aviso)
+        {
+            AutoPilot = false;
+            Aviso(aviso);
+        }
+
+        public void AjustarPiloto(int alt, int vel, int proa)
+        {
+            if (!AutoPilot) { Aviso("Ligue o piloto automático para ajustar"); return; }
+            if (alt != 0) ApAltFt = Mathf.Clamp(ApAltFt + alt * 500, 500, aircraftId == "kc390" ? 36000 : 52000);
+            if (vel != 0)
+            {
+                ApKt = Mathf.Clamp(ApKt + vel * 5, aircraftId == "kc390" ? 130 : 150, aircraftId == "kc390" ? 350 : 700);
+                if (!ApAcel) LigarAcelerador();
+            }
+            if (proa != 0) { ApProa = Proa(ApProa + proa); ApNav = false; }
+        }
+
+        public void AlternarNav()
+        {
+            if (!AutoPilot) { Aviso("Ligue o piloto automático para ajustar"); return; }
+            if (!ApNav && Rota.Atual == null) { Aviso("Sem rota ativa para seguir"); return; }
+            ApNav = !ApNav;
         }
 
         Light CriarFarol()
@@ -212,17 +276,31 @@ namespace FABSim.Game
 
         void PilotoAutomatico()
         {
-            if (Math.Abs(Ctl.Pitch) > 0.25 || Math.Abs(Ctl.Roll) > 0.25 || S.Contact) { AutoPilot = false; Aviso("A/P desligado pelo manche"); return; }
+            if (Math.Abs(Ctl.Pitch) > 0.25 || Math.Abs(Ctl.Roll) > 0.25 || S.Contact) { DesligarPiloto("A/P desligado pelo manche"); return; }
             FlightModel.Euler(S.Q, out double phi, out double theta, out double psi);
-            var wp = Rota.Atual;
-            double hdg = wp != null ? Rota.Rumo(S.Lat * R2D, S.Lon * R2D, wp.Lat, wp.Lon) * D2R : apHdg;
-            double phiCmd = Cm.Clamp(Math.IEEERemainder(hdg - psi, 2 * Math.PI) * 1.4, -0.5, 0.5);
+            double dt = Math.Max(Time.unscaledDeltaTime, 1e-3);
+            var wp = ApNav ? Rota.Atual : null;
+            if (wp != null) ApProa = Proa(Rota.Rumo(S.Lat * R2D, S.Lon * R2D, wp.Lat, wp.Lon));
+            else ApNav = false;
+            double phiCmd = Cm.Clamp(Math.IEEERemainder(ApProa * D2R - psi, 2 * Math.PI) * 1.4, -0.5, 0.5);
             Ctl.Roll = Cm.Clamp((phiCmd - phi) * 1.5 - S.W.X * 0.4, -0.6, 0.6);
-            double vs = Cm.Clamp((apAlt - S.Z) * 0.25, -12, 12);
-            double thetaCmd = Math.Asin(Cm.Clamp(vs / Math.Max(S.Diag.Tas, 60), -0.25, 0.25));
+            double razao = aircraftId == "f39e" ? 30 : 12;
+            double vs = Cm.Clamp((ApAltFt / FlightModel.FT - S.Z) * 0.25, -razao, razao);
+            // A atitude pedida e a rampa somada ao angulo de ataque; filtrado devagar para nao realimentar a oscilacao.
+            apAlfa += (Cm.Clamp(S.Diag.Alpha, -0.1, 0.25) - apAlfa) * (1 - Math.Exp(-dt / 10));
+            double thetaCmd = Math.Asin(Cm.Clamp(vs / Math.Max(S.Diag.Tas / FlightModel.KT, 60), -0.25, 0.25)) + apAlfa * Math.Cos(phi);
             // O integral vence a pouca resposta do manche em avioes sem controle fly-by-wire e em curva.
-            apInt = Cm.Clamp(apInt + (thetaCmd - theta) * Time.unscaledDeltaTime * 1.5, -0.6, 0.6);
+            apInt = Cm.Clamp(apInt + (thetaCmd - theta) * dt * 1.5, -0.6, 0.6);
             Ctl.Pitch = Cm.Clamp((thetaCmd - theta) * 4 + apInt - S.W.Y * 1.2, -0.8, 0.8);
+
+            if (!ApAcel) return;
+            if (Input.PotenciaManual) { ApAcel = false; Aviso("Aceleração manual: ajuste a velocidade para religar"); return; }
+            apDv += ((S.Diag.Ias - apIas) / dt - apDv) * (1 - Math.Exp(-dt * 3));
+            apIas = S.Diag.Ias;
+            double erro = ApKt - S.Diag.Ias;
+            apPot = Cm.Clamp(apPot + erro * 0.004 * dt, 0, 1);
+            Ctl.Throttle = Cm.Clamp(apPot + erro * 0.025 - apDv * 0.05, 0, 1);
+            Ctl.Parking = false;
         }
 
         // As nuvens do HDRP sao presas a origem da Unity: quando o Cesium a reposiciona, o centro do planeta
@@ -251,7 +329,7 @@ namespace FABSim.Game
 
         void Spawn()
         {
-            S = FlightModel.SpawnGround(Ac, startLat, startLon, groundZ, startHdg, 0.6);
+            S = FlightModel.SpawnGround(Ac, startLat, startLon, groundZ, startHdg, 0.6, clima);
             Ctl.Throttle = 0; Ctl.GearDown = true; Ctl.FlapIdx = Math.Min(1, Ac.FlapNotches.Length - 1); Ctl.Parking = true; Ctl.Trim = 0;
             S.Flaps = Ac.FlapNotches[Ctl.FlapIdx];
             gmax = 1;
@@ -283,6 +361,7 @@ namespace FABSim.Game
             smoothFps += (1 / Math.Max(dt, 1e-3) - smoothFps) * 0.1;
             bool gearCmd = Ctl.GearDown; int flapCmd = Ctl.FlapIdx;
             Input.Bloqueado = Paused;
+            Input.PilotoLigado = AutoPilot;
             Input.Read(Ctl, S, Ac, dt);
             if (Paused) { Ctl.GearDown = gearCmd; Ctl.FlapIdx = flapCmd; }
             else Comandos();
@@ -296,6 +375,7 @@ namespace FABSim.Game
             if (S.Crashed.Length == 0)
             {
                 if (AutoPilot) PilotoAutomatico();
+                if (Ac.Engine.Afterburner && !S.Contact && Ctl.FlapIdx > 0 && S.Diag.Mach > 0.55) { Ctl.FlapIdx = 0; Aviso("Flaps recolhidos: acima de Mach 0,55"); }
                 UpdateGround((float)dt);
                 int n = Math.Min(60, Math.Max(1, (int)Math.Ceiling(dt * 120)));
                 double h = dt / n;

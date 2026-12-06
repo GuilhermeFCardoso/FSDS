@@ -88,6 +88,11 @@ Itens aprovados em 2026-11-02 (ainda não baixados). Atribuição exigida em cr�
 | Ala do F-39E (em uso) | Saab JAS 39 Gripen - Fighter Jet - Free | bohmerang | CC BY-NC-SA 4.0 (conferido na página em 2026-11-02). **Só uso pessoal e não comercial: não distribuir nem vender o jogo com este modelo; obras derivadas também em NC-SA.** | https://sketchfab.com/3d-models/03d4f4f0f7e94f469299ba7db4c707c4 |
 | Ala do F-39E (reserva, livre) | Saab Jas 39 Gripen | urgo | CC BY 4.0 (conferido na página do Sketchfab em 2026-11-02) | https://sketchfab.com/3d-models/3c90b2acdf204599b45bf91a09740be9 |
 | Navio (fragata Tamandaré) | Tamandare Frigate | ammar_ssr (re-upload: a descrição diz "not mine") | CC BY 4.0 (não confiável: autoria original desconhecida; só uso pessoal, não distribuir nem comercializar). Versão em uso: helicóptero removido (obra derivada, 966 mil polígonos) | https://sketchfab.com/3d-models/8443b68bc2a847b0a5fcd039ba24ef7f |
+| Tráfego civil (737 MAX 8) | 737 Max-8 (Free) | AMPG (AMGP3D) | CC BY 4.0 (conferido na página do Sketchfab em 2026-12-05) | https://sketchfab.com/3d-models/737-max-8-free-197ae72ceb5441efa91b8bdc2ee37050 |
+| Tráfego civil (737-800) | Boeing737 | manilov.ap | CC BY 4.0 (conferido na página do Sketchfab em 2026-12-05) | https://sketchfab.com/3d-models/boeing737-259de41be0c7410e86b7e79be33d6b3a |
+| Tráfego civil (A320) | Bulgaria Air Airbus A320-214 | Dave Love (Tyler_Dave) | CC BY 4.0 (conferido na página do Sketchfab em 2026-12-05) | https://sketchfab.com/3d-models/bulgaria-air-airbus-a320-214-ab1d295a30c1477eb8a81b072b5fbf06 |
+| Tráfego civil (E-Jet) | KLM Cityhopper Embraer ERJ-175 | car66254 | CC BY 4.0 (conferido na página do Sketchfab em 2026-12-05) | https://sketchfab.com/3d-models/b9775b02756b4eadab7c01f680eab3e7 |
+| Tráfego civil (787-9) | Boeing 787-9 | Nobilis 2 (nobilishornet2) | CC BY 4.0 (conferido na página do Sketchfab em 2026-12-05) | https://sketchfab.com/3d-models/boeing-787-9-b6711e2e698e4e469675c1154a50b7a3 |
 | Foto cabine KC-390 | KC-390 cockpit.png | Fernando Xavier | CC BY-SA 4.0 (obras derivadas também em BY-SA) | https://commons.wikimedia.org/wiki/File:KC-390_cockpit.png |
 
 ## Modificações nos modelos (pintura, 2026-12-05)
@@ -102,6 +107,7 @@ As licenças CC BY exigem indicar que a obra foi alterada. Pinturas e insígnias
 | KC-390 (KOG_THORNS) | Cinza escuro; estrela da FAB nas asas e na fuselagem. |
 | P-8 (Muhamad Mirza Arrafi) | Branco trocado por cinza naval. |
 | Mirage III (Spark_Customs) e A-4X (pandoraskitten) | Camuflagem verde e marrom com ventre azul-claro, roundels e deriva argentinos (cores por vértice; a malha foi subdividida). |
+| Aviões comerciais do tráfego (os cinco acima) | Trem de pouso retirado em tempo de execução. No ERJ-175, o arquivo também perdeu as arestas do SketchUp (linhas) e a casca interna cinza. |
 
 ## Tráfego aéreo em tempo real
 

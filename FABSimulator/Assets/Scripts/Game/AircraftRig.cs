@@ -10,13 +10,14 @@ namespace FABSim.Game
     public sealed class TelaParte { public Renderer R; public Mesh Malha; public Vector2[] Uv; }
     public sealed class TelaDef { public readonly List<TelaParte> Partes = new List<TelaParte>(); public float Aspect; public int Pagina; public bool Cicla; public Vector3 Centro; }
 
-    public sealed class AircraftRig
+    public sealed partial class AircraftRig
     {
         sealed class Part
         {
             public Transform Pivot;
             public Vector3 Axis, Home, Slide;
             public Func<FlightState, float> Value;
+            public Func<Quaternion> Giro;
             public float Sign = 1, Angle;
             public bool Spin;
         }
@@ -38,6 +39,7 @@ namespace FABSim.Game
         readonly AircraftDef ac;
         readonly Transform prefab;
         Transform scope;
+        public Controls Comando;
         GameObject gearGraft;
         Renderer vidroExterno;
         public readonly List<Renderer> Espelhos = new List<Renderer>();
@@ -58,10 +60,78 @@ namespace FABSim.Game
             return r;
         }
 
+        // Modelos que so aparecem voando vieram com o trem baixado.
+        public static void RecolherTrem(FittedModel fit, string key)
+        {
+            bool civil = TremCivil.TryGetValue(key, out var caixas);
+            if (!civil && key != "EUA_P8" && key != "NARCO_Cessna421") return;
+            var r = new AircraftRig(fit, null);
+            if (civil) { r.Recortar(caixas); return; }
+            var pecas = new List<Transform>();
+            if (key == "EUA_P8")
+            {
+                foreach (var x in new[] { (-3.85f, -2.3f), (2.3f, 3.85f) }) pecas.AddRange(r.Island("Object_10", 1, x.Item1, x.Item2, -1.1f, 0.15f, -1.65f, 1.1f));
+                foreach (var x in new[] { (-3.9f, -3.1f), (3.1f, 3.9f) }) pecas.AddRange(r.Island("Object_12", 1, x.Item1, x.Item2, -0.65f, 0f, -0.7f, 0.05f));
+                foreach (var no in new[] { "Object_10", "Object_12" }) pecas.AddRange(r.Island(no, 1, -0.55f, 0.55f, 13.85f, 15.52f, -1.45f, 0.8f));
+            }
+            else
+            {
+                pecas.AddRange(r.Nodes("Object_5"));
+                foreach (var no in new[] { "Object_3", "Object_4", "Object_7" })
+                    foreach (var y in new[] { (-2.4f, -1.15f), (1.15f, 2.4f) }) pecas.AddRange(r.Island(no, 1, -1.8f, -1.05f, y.Item1, y.Item2, -1.85f, -0.65f));
+                foreach (var no in new[] { "Object_3", "Object_4" }) pecas.AddRange(r.Island(no, 1, -5.15f, -3.5f, -0.2f, 0.2f, -1.95f, -0.74f));
+            }
+            foreach (var t in pecas) t.GetComponent<Renderer>().enabled = false;
+        }
+
+        // Caixas do trem nas coordenadas do arquivo glTF. O 787 ja veio com ele recolhido.
+        static readonly Dictionary<string, (float x0, float x1, float y0, float y1, float z0, float z1)[]> TremCivil = new Dictionary<string, (float, float, float, float, float, float)[]>
+        {
+            ["CIV_B38M"] = new[] { (292f, 298f, 35.5f, 45.5f, -155f, -147.5f), (292f, 298f, 35.5f, 45.5f, -132f, -124.5f), (350f, 357f, 35.5f, 42f, -142f, -137.8f) },
+            ["CIV_B738"] = new[] { (-1.45f, 0.2f, -0.1f, 2.45f, -3.15f, -0.55f), (-1.45f, 0.2f, -0.1f, 2.45f, 1.85f, 4.45f), (-15.1f, -12.9f, -0.1f, 1.55f, -0.1f, 1.4f), (-13.55f, -13f, 0.5f, 2.15f, 0.2f, 1.1f) },
+            ["CIV_A320"] = new[] { (-4.45f, -2.65f, 0.4f, 3.55f, 0.4f, 1.9f), (2.65f, 4.45f, 0.4f, 3.55f, 0.4f, 1.9f), (-0.45f, 0.45f, 0.4f, 2.4f, 13f, 14.2f) },
+            ["CIV_E175"] = new[] { (400f, 486f, -1f, 95f, -740f, -680f), (600f, 686f, -1f, 95f, -740f, -680f), (515f, 570f, -1f, 80f, -290f, -190f) },
+        };
+
+        static readonly Dictionary<(Mesh, string), Mesh> semTrem = new Dictionary<(Mesh, string), Mesh>();
+
+        void Recortar((float x0, float x1, float y0, float y1, float z0, float z1)[] caixas)
+        {
+            foreach (var mf in prefab.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var chave = (mf.sharedMesh, mf.name);
+                if (!semTrem.TryGetValue(chave, out var mesh) || mesh == null)
+                {
+                    mesh = mf.sharedMesh;
+                    // O pivo, e nao a raiz do modelo: o glTFast pode fazer do unico no da cena a propria raiz.
+                    var toBox = prefab.parent.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                    foreach (var c in caixas)
+                    {
+                        var box = new Bounds();
+                        box.SetMinMax(new Vector3(-c.x1, c.y0, c.z0), new Vector3(-c.x0, c.y1, c.z1));
+                        var dentro = IslandsInside(mesh, box, toBox);
+                        if (Array.IndexOf(dentro, true) < 0) continue;
+                        if (mesh == chave.Item1) mesh = UnityEngine.Object.Instantiate(mesh);
+                        for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                        {
+                            var t = mesh.GetTriangles(sub);
+                            var fica = new List<int>(t.Length);
+                            for (int i = 0; i < t.Length; i += 3)
+                                if (!dentro[t[i]]) { fica.Add(t[i]); fica.Add(t[i + 1]); fica.Add(t[i + 2]); }
+                            mesh.SetTriangles(fica, sub);
+                        }
+                    }
+                    semTrem[chave] = mesh;
+                }
+                mf.sharedMesh = mesh;
+            }
+        }
+
         public void Apply(FlightState s, float dt)
         {
             foreach (var p in parts)
             {
+                if (p.Giro != null) { p.Pivot.localRotation = p.Giro(); continue; }
                 float v = p.Value(s);
                 if (p.Slide != Vector3.zero) p.Pivot.localPosition = p.Home + p.Slide * v;
                 if (p.Axis == Vector3.zero) continue;
@@ -86,6 +156,8 @@ namespace FABSim.Game
             Swing(Nodes("gear_rl", "wheel_lr"), new Vector3(0.5f, 1, 0.5f), Fwd, Down, side => Right * -side, s => Up(s) * 88);
             Swing(Nodes("gear_rr", "wheel_rr"), new Vector3(0.5f, 1, 0.5f), Fwd, Down, side => Right * -side, s => Up(s) * 88);
             Spin(Nodes("prop_1_slow"), Fwd, s => (float)s.N * 2400);
+            Manche(Nodes("steeringwheel"), 0, 9);
+            PontosA29();
             // Os espelhos sao ilhas do arco do canopy, medidas no espaco do aviao.
             foreach (var lado in new[] { 1, -1 })
                 foreach (var t in Island("door_dside_f", lado, 0.13f, 0.45f, 1f, 1.25f, 2.05f, 2.4f, true)) Espelhos.Add(t.GetComponent<Renderer>());
@@ -140,6 +212,8 @@ namespace FABSim.Game
             Tela(motorKc, CockpitDisplays.Eng, false);
             Tela(Island("KC390.010", 1, -0.72f, -0.38f, 2.61f, 2.81f, -7.92f, -7.86f), CockpitDisplays.Pfd, false);
             Tela(Island("KC390.010", 1, -0.21f, 0.13f, 2.46f, 2.61f, -7.86f, -7.72f), CockpitDisplays.Sms, true);
+            Manche(Island("KC390.011", 1, -1.05f, -0.91f, 0.95f, 1.21f, 14.87f, 15.01f, true), 0, 12);
+            Alavanca(Island("KC390.010", 1, -0.12f, 0.09f, 0.9f, 1.11f, 14.81f, 14.91f, true), 0.04f, () => Quaternion.Euler((Potencia - 0.5f) * 40, 0, 0));
         }
 
         void Chinook()
@@ -186,6 +260,9 @@ namespace FABSim.Game
             var espelhos = Find("Object_17");
             if (espelhos != null) Espelhos.Add(espelhos.GetComponent<Renderer>());
             vidroExterno = Find("Object_13")?.GetComponent<Renderer>();
+            Manche(Nodes("Object_83"), 0.12f, 9);
+            Slide(Nodes("Object_84"), Vector3.forward * 0.09f, _ => Potencia - 0.5f);
+            PontosF39E();
             GraftGear();
         }
 
@@ -427,6 +504,20 @@ namespace FABSim.Game
             if (group.Count == 0) return;
             var part = Attach(group, BoundsOf(Points(group)).center);
             part.Axis = axis; part.Spin = true; part.Value = degPerSecond;
+        }
+
+        float Potencia => (float)(Comando?.Throttle ?? 0);
+
+        void Manche(List<Transform> group, float abaixo, float graus)
+        {
+            Alavanca(group, abaixo, () => Quaternion.Euler(-(float)(Comando?.Pitch ?? 0) * graus, 0, -(float)(Comando?.Roll ?? 0) * graus));
+        }
+
+        void Alavanca(List<Transform> group, float abaixo, Func<Quaternion> giro)
+        {
+            if (group.Count == 0) return;
+            var b = BoundsOf(Points(group));
+            Attach(group, new Vector3(b.center.x, b.min.y - abaixo, b.center.z)).Giro = giro;
         }
 
         void Slide(List<Transform> group, Vector3 offset, Func<FlightState, float> value)

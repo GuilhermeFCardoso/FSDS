@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace FABSim.Game
 {
-    // Tela de entrada e tela "Contribua para o jogo".
+    // Tela de entrada e tela "Contribua para o jogo". As configuracoes ficam em SaguaoConfig.cs.
     public sealed partial class Saguao
     {
         public const int Entrada = -1, Contribuicao = -2;
@@ -38,6 +38,11 @@ namespace FABSim.Game
             (null, "Cessna 172 · osmosikum · CC BY 4.0", "https://sketchfab.com/3d-models/cedc8a07370747f7b0d14400cdf2faf9"),
             (null, "Cessna 421 · helijah · CC BY 4.0", "https://sketchfab.com/3d-models/3d933b6fd5b447dfbc65d05228bbe902"),
             (null, "Fragata Tamandaré · ammar_ssr · uso pessoal", "https://sketchfab.com/3d-models/8443b68bc2a847b0a5fcd039ba24ef7f"),
+            (null, "737 MAX 8 · AMPG (AMGP3D) · CC BY 4.0", "https://sketchfab.com/3d-models/737-max-8-free-197ae72ceb5441efa91b8bdc2ee37050"),
+            (null, "737-800 · manilov.ap · CC BY 4.0", "https://sketchfab.com/3d-models/boeing737-259de41be0c7410e86b7e79be33d6b3a"),
+            (null, "A320 · Dave Love (Tyler_Dave) · CC BY 4.0", "https://sketchfab.com/3d-models/bulgaria-air-airbus-a320-214-ab1d295a30c1477eb8a81b072b5fbf06"),
+            (null, "E-Jet · car66254 · CC BY 4.0", "https://sketchfab.com/3d-models/b9775b02756b4eadab7c01f680eab3e7"),
+            (null, "787-9 · Nobilis 2 (nobilishornet2) · CC BY 4.0", "https://sketchfab.com/3d-models/boeing-787-9-b6711e2e698e4e469675c1154a50b7a3"),
             ("Fotos de referência", "Cabine do Gripen · Ministério da Defesa · CC BY 3.0", "https://commons.wikimedia.org/wiki/File:GripenNG_cockpit_br.png"),
             (null, "Simulador do Super Tucano · USAF · domínio público", "https://commons.wikimedia.org/wiki/File:Super_Cucano_Flight_Simulator.png"),
             (null, "Cabine do KC-390 · Fernando Xavier · CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:KC-390_cockpit.png"),
@@ -73,8 +78,9 @@ namespace FABSim.Game
             sombra.style.backgroundImage = new StyleBackground(degrade);
             sombra.style.unityBackgroundImageTintColor = new Color(0.01f, 0.03f, 0.06f, 0.95f);
             sombra.pickingMode = PickingMode.Ignore;
-            if (Tela == Entrada) MontarMenu(); else MontarContribuicao();
+            if (Tela == Entrada) MontarMenu(); else if (Tela == Configuracoes) MontarConfiguracoes(); else MontarContribuicao();
             Selecionar(row);
+            if (Tela == Configuracoes) { var l = lista; var y = rolagem; l.schedule.Execute(() => l.scrollOffset = new Vector2(0, y)).ExecuteLater(30); }
             return true;
         }
 
@@ -91,10 +97,11 @@ namespace FABSim.Game
             }
             topo.Add(faixa);
 
-            var botoes = Bloco(entrada, 100, 420, 600);
+            var botoes = Bloco(entrada, 100, 390, 600);
             BotaoMenu(botoes, 0, "INICIAR MISSÃO", "Escolher aeronave, armamento e missão");
-            BotaoMenu(botoes, 1, "CONTRIBUA PARA O JOGO", "GitHub, créditos e referências");
-            BotaoMenu(botoes, 2, "SAIR", "Fechar o simulador");
+            BotaoMenu(botoes, 1, "CONFIGURAÇÕES", "Teclado, joystick e HOTAS");
+            BotaoMenu(botoes, 2, "CONTRIBUA PARA O JOGO", "GitHub, créditos e referências");
+            BotaoMenu(botoes, 3, "SAIR", "Fechar o simulador");
 
             var rodape = Bloco(entrada, 100, 0, 900);
             rodape.style.top = StyleKeyword.Auto; rodape.style.bottom = 40;
@@ -156,8 +163,8 @@ namespace FABSim.Game
 
         void Ligar(VisualElement item, int indice, Action<bool> realce)
         {
-            item.RegisterCallback<PointerEnterEvent>(_ => { row = indice; Realcar(); });
-            item.RegisterCallback<ClickEvent>(_ => { row = indice; Confirmar(); });
+            item.RegisterCallback<PointerEnterEvent>(_ => { if (Capturando) return; row = indice; Realcar(); });
+            item.RegisterCallback<ClickEvent>(_ => { if (Capturando) return; row = indice; Confirmar(); });
             itens.Add((item, realce));
         }
 
@@ -166,7 +173,8 @@ namespace FABSim.Game
             if (itens.Count == 0) return;
             row = (linha % itens.Count + itens.Count) % itens.Count;
             Realcar();
-            lista?.schedule.Execute(() => lista.ScrollTo(itens[row].item));
+            var alvo = itens[row].item;
+            if (lista != null && lista.contentContainer.Contains(alvo)) lista.schedule.Execute(() => lista.ScrollTo(alvo));
         }
 
         void Realcar() { for (int i = 0; i < itens.Count; i++) itens[i].realce(i == row); }
@@ -174,9 +182,10 @@ namespace FABSim.Game
         void Confirmar()
         {
             if (Tela == Contribuicao) { Application.OpenURL(Links[row].url); return; }
-            if (row == 2) { Sair(); return; }
-            Tela = row == 0 ? 0 : Contribuicao;
-            row = 0;
+            if (Tela == Configuracoes) { ConfirmarConfiguracao(); return; }
+            if (row == 3) { Sair(); return; }
+            Tela = row == 0 ? 0 : row == 1 ? Configuracoes : Contribuicao;
+            row = 0; rolagem = 0; mensagem = "";
             Build();
         }
 

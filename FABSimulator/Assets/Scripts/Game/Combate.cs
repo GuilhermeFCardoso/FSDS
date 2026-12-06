@@ -33,7 +33,7 @@ namespace FABSim.Game
         string origemRapto;
         Fx fx;
         Loadout load;
-        bool started, wonSaid, pending;
+        bool started, wonSaid, pending, alijado;
         readonly List<(SpawnSpec spec, double brg, double dist)> relativos = new List<(SpawnSpec, double, double)>();
 
         readonly Dictionary<long, (double h, int frame)> groundCache = new Dictionary<long, (double, int)>();
@@ -137,6 +137,7 @@ namespace FABSim.Game
             massFixed = GameSession.StoreMass() - load.Aam * massAam - load.Bomb * massBomb - load.Rkt * massRkt;
             F.S.Fuel += GameSession.ExtraFuel();
             SyncPlayer();
+            F.Rig?.Armar(GameSession.Stations);
             Radio = new RadioDirector(this, b, rw);
             if (Missao.Noite) F.Noite();
             if (Missao.Rapto) Radio.Diz("Controle", $"{{indicativo}}, alerta máximo. Helicópteros dos EUA decolaram {origemRapto} rumo a Brasília. Querem o presidente. Decole e intercepte.");
@@ -207,7 +208,7 @@ namespace FABSim.Game
             var inp = F.Input;
             if (Sess.Pl.Alive && !Encerrada)
             {
-                Sess.InGun = inp.Gun && F.MasterArm; Sess.InPickle = inp.FireHeld && F.MasterArm;
+                Sess.InGun = (inp.Gun || (inp.FireHeld && Sess.Sel == WeaponKind.Gun)) && F.MasterArm; Sess.InPickle = inp.FireHeld && F.MasterArm;
                 if (inp.NextWeapon) { Sess.CycleWeapon(1); Audio.Click(); }
                 if (inp.PrevWeapon) { Sess.CycleWeapon(-1); Audio.Click(); }
                 if (inp.NextTarget) { Sess.CycleTarget(); Audio.Click(); }
@@ -239,6 +240,7 @@ namespace FABSim.Game
         {
             Sess.W.Aam = Sess.W.Bomb = Sess.W.Rkt = 0;
             massFixed = 0;
+            alijado = true;
             F.S.Fuel = Math.Min(F.S.Fuel, F.Ac.FuelMax);
             Toasts.Add("Cargas externas alijadas");
         }
@@ -296,7 +298,7 @@ namespace FABSim.Game
                     case EventType.Hit: Audio.Click(); break;
                     case EventType.Flare: Audio.Flare(); break;
                     case EventType.NoLock: Audio.Deny(); break;
-                    case EventType.Rearm: F.S.Fuel = Math.Max(F.S.Fuel, F.Ac.FuelMax + GameSession.ExtraFuel()); break;
+                    case EventType.Rearm: alijado = false; F.S.Fuel = Math.Max(F.S.Fuel, F.Ac.FuelMax + GameSession.ExtraFuel()); break;
                     case EventType.Radio: Radio.OnWave(); break;
                 }
             }
@@ -314,6 +316,7 @@ namespace FABSim.Game
         {
             if (!started || !F.Ready) return;
             SyncVisuals();
+            F.Rig?.Gastar(Sess.W.Aam, Sess.W.Bomb, alijado);
             fx.Tick(Time.deltaTime);
             if (fx.ShakeT > 0 && F.cam != null)
             {
@@ -379,7 +382,7 @@ namespace FABSim.Game
             vars["{torre}"] = "Torre " + nome;
             vars["{controle}"] = "Controle de Defesa Aérea";
             vars["{pista}"] = (rw.cabeceira_a?.ident ?? rw.ident).Split('/')[0];
-            vars["{vento}"] = "090 graus, 8 nós";
+            vars["{vento}"] = $"{c.F.VentoDe:000} graus, {c.F.VentoKt:0} nós";
             vars["{qnh}"] = "1015";
             vars["{altitude}"] = "15 mil pés";
             vars["{rumo}"] = ((int)rw.rumo_verdadeiro).ToString("000");

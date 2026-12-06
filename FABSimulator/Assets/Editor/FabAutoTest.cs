@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
-// FAB_AUTOTEST: 1 = decolagem e combate, 2 = miras contra alvos no solo, 3 = saguao ate o voo, 4 = reabastecimento, 5 = cabine e mapa, 6 = rapto noturno, 7 = reverso e corte de motor, 8 = menu do A no D-pad, 9 = engasgos em voo, 10 = olhar em volta na cabine
+// FAB_AUTOTEST: 1 = decolagem e combate, 2 = miras contra alvos no solo, 3 = saguao ate o voo, 4 = reabastecimento, 5 = cabine e mapa, 6 = rapto noturno, 7 = reverso e corte de motor, 8 = comandos, piloto automatico, cabine, ILS e trafego, 9 = engasgos em voo, 10 = olhar em volta na cabine, 11 = configuracoes de teclado e joystick, 12 = velocidade, flaps e leituras
 [InitializeOnLoad]
 public static class FabAutoTest
 {
@@ -95,7 +95,7 @@ public static class FabAutoTest
             if (!started && !EditorApplication.isPlayingOrWillChangePlaymode && EditorApplication.timeSinceStartup > 5)
             {
                 started = true;
-                string scene = Mode == "3" ? "Assets/Scenes/Saguao.unity" : "Assets/Scenes/Voo.unity";
+                string scene = Mode == "3" || Mode == "11" ? "Assets/Scenes/Saguao.unity" : "Assets/Scenes/Voo.unity";
                 if (EditorSceneManager.GetActiveScene().path != scene) EditorSceneManager.OpenScene(scene);
                 EditorApplication.EnterPlaymode();
             }
@@ -105,11 +105,13 @@ public static class FabAutoTest
         if (start == 0) { start = now; phaseT = now; W("play iniciado, modo " + Mode); }
         if (now - start > 400) { Finish(2, "tempo esgotado"); return; }
         if (Mode == "3") { TickLobby(now); return; }
+        if (Mode == "11") { TickConfig(now); return; }
         var f = UnityEngine.Object.FindFirstObjectByType<FlightController>();
         if (f == null || !f.Ready) return;
         var k = f.GetComponent<Combate>();
         if (f.S.Crashed.Length > 0 && !k.Sess.Invuln) { W(State(f)); Tela("98_falha"); Finish(3, "queda: " + f.S.Crashed); return; }
-        if (Mode == "10") TickOlhar(f, now);
+        if (Mode == "12") TickVelocidade(f, now);
+        else if (Mode == "10") TickOlhar(f, now);
         else if (Mode == "9") TickPerf(f, now);
         else if (Mode == "8") TickMenu(f, k, now);
         else if (Mode == "7") TickMotor(f, now);
@@ -221,37 +223,293 @@ public static class FabAutoTest
         InputSystem.QueueStateEvent(padTeste, st);
     }
 
+    static void Pad(float lt, params GamepadButton[] b)
+    {
+        var st = new GamepadState { leftTrigger = lt };
+        foreach (var x in b) st = st.WithButton(x);
+        InputSystem.QueueStateEvent(padTeste, st);
+    }
+
+    static Mouse mouseTeste;
+    static Trafego.Voo alvo;
+    static readonly System.Collections.Generic.Dictionary<string, (V3 pos, double t)> rastro = new System.Collections.Generic.Dictionary<string, (V3, double)>();
+    static int saltos, sumidos;
+    static double piorSalto, amostra;
+
+    static void Rastrear(Combate k, double now)
+    {
+        if (k.Trafego == null || now - amostra < 0.5) return;
+        amostra = now;
+        foreach (var v in k.Trafego.Voos)
+        {
+            if (rastro.TryGetValue(v.Id, out var a))
+            {
+                double dt = now - a.t;
+                double erro = Cm.Dist(v.Pos, a.pos) - Math.Sqrt(v.Vel.X * v.Vel.X + v.Vel.Y * v.Vel.Y) * dt;
+                piorSalto = Math.Max(piorSalto, erro);
+                if (erro > 500) saltos++;
+            }
+            rastro[v.Id] = (v.Pos, now);
+        }
+        foreach (var id in new System.Collections.Generic.List<string>(rastro.Keys))
+            if (now - rastro[id].t > 2) { sumidos++; rastro.Remove(id); }
+    }
+
     static void TickMenu(FlightController f, Combate k, double now)
     {
         double dt = now - phaseT;
         var s = f.S;
         var inp = f.Input;
         void Next() { phase++; phaseT = now; }
-        const double P = 0.4;
-        Level(f);
+        const double P = 0.5;
+        Rastrear(k, now);
+        if (phase < 14) Level(f);
         switch (phase)
         {
             case 0:
                 f.ThrottleOverride = 0.6;
                 f.Teleport(s.Lat, s.Lon, s.Z + 1500, s.Diag.Hdg / 57.29578, 150);
-                f.Ctl.GearDown = true;
                 padTeste = InputSystem.AddDevice<Gamepad>();
                 Next();
                 break;
-            case 1: if (dt > 1) { W($"sem A: menu {inp.MenuAberto} flap {f.Ctl.FlapIdx} arma {k.Sess.Sel}"); Botoes(GamepadButton.DpadRight); Next(); } break;
-            case 2: if (dt > P) { W($"D-pad direita sem A: flap {f.Ctl.FlapIdx} menu {inp.MenuAberto}"); Botoes(); Next(); } break;
-            case 3: if (dt > P) { Botoes(GamepadButton.DpadDown); Next(); } break;
-            case 4: if (dt > P) { W($"D-pad baixo sem A: arma {k.Sess.Sel} idx {inp.MenuIdx}"); Botoes(); Next(); } break;
-            case 5: if (dt > P) { Botoes(GamepadButton.South); Next(); } break;
-            case 6: if (dt > P) { W($"A segurado: menu {inp.MenuAberto} itens {string.Join(",", inp.MenuItens)} idx {inp.MenuIdx} trem pedido {f.Ctl.GearDown}"); Tela("m0_menu"); Next(); } break;
-            case 7: if (dt > P) { Botoes(GamepadButton.South, GamepadButton.DpadRight); Next(); } break;
-            case 8: if (dt > P) { W($"A + direita em Trem: trem pedido {f.Ctl.GearDown} flap {f.Ctl.FlapIdx}"); Botoes(GamepadButton.South); Next(); } break;
-            case 9: if (dt > P) { Botoes(GamepadButton.South, GamepadButton.DpadDown); Next(); } break;
-            case 10: if (dt > P) { Botoes(GamepadButton.South); W($"A + baixo: idx {inp.MenuIdx} arma {k.Sess.Sel}"); Next(); } break;
-            case 11: if (dt > P) { Botoes(GamepadButton.South, GamepadButton.DpadRight); Next(); } break;
-            case 12: if (dt > P) { W($"A + direita em Aerofreio: aerofreio {f.Ctl.Speedbrake}"); Tela("m1_menu_acionado"); Botoes(GamepadButton.South); Next(); } break;
-            case 13: if (dt > P) { Botoes(); Next(); } break;
-            case 14: if (dt > P) { W($"A solto: menu {inp.MenuAberto} trem pedido {f.Ctl.GearDown}"); InputSystem.RemoveDevice(padTeste); Finish(0, "menu ok"); } break;
+            case 1: if (dt > 3) { W($"vento {f.VentoDe:000}/{f.VentoKt:0} medido {s.Diag.Wdir:000}/{s.Diag.Wkt:0} turb {s.Turb.Length:0.00}"); Pad(0.55f); Next(); } break;
+            case 2: if (dt > 1.5) { W($"LT meio: aerofreio {f.Ctl.Speedbrake:0.00} superficie {s.Sb:0.00}"); Pad(1); Next(); } break;
+            case 3: if (dt > 1.5) { W($"LT todo: aerofreio {f.Ctl.Speedbrake:0.00} superficie {s.Sb:0.00} atirando {k.Sess.Firing}"); Pad(0); Next(); } break;
+            case 4: if (dt > 1.5) { W($"LT solto: aerofreio {f.Ctl.Speedbrake:0.00} arma {k.Sess.Sel} municao {k.Sess.W.Gun}"); Pad(0, GamepadButton.South); Next(); } break;
+            case 5: if (dt > 1) { W($"A segurado: atirando {k.Sess.Firing} municao {k.Sess.W.Gun} menu {inp.MenuAberto}"); Pad(0, GamepadButton.East); Next(); } break;
+            case 6: if (dt > P) { W($"B no ar: atirando {k.Sess.Firing}"); Pad(0, GamepadButton.Select); Next(); } break;
+            case 7: if (dt > P) { W($"View: menu {inp.MenuAberto} itens {string.Join(",", inp.MenuItens)}"); Pad(0, GamepadButton.Select, GamepadButton.DpadRight); Next(); } break;
+            case 8: if (dt > P) { W($"View + direita: trem pedido {f.Ctl.GearDown}"); Pad(0, GamepadButton.Select); Next(); } break;
+            case 9: if (dt > P) { Pad(0, GamepadButton.Select, GamepadButton.DpadRight); Next(); } break;
+            case 10: if (dt > P) { W($"View + direita de novo: trem pedido {f.Ctl.GearDown}"); Pad(0); Next(); } break;
+            case 11:
+                if (dt > 6)
+                {
+                    f.PitchOverride = null; f.ThrottleOverride = null;
+                    f.Ctl.Throttle = 0.7;
+                    f.AlternarPiloto();
+                    W($"A/P {f.AutoPilot}: proa {f.ApProa} alt {f.ApAltFt} vel {f.ApKt} | {State(f)}");
+                    f.AjustarPiloto(4, 6, 60);
+                    W($"pedido: proa {f.ApProa} alt {f.ApAltFt} vel {f.ApKt}");
+                    Next();
+                    phase = 14;
+                }
+                break;
+            case 14: if (dt > 5) { Pad(0, GamepadButton.Select); Next(); } break;
+            case 15: if (dt > 1) { Tela("n0_menu_ap"); Next(); } break;
+            case 16: if (dt > P) { Pad(0); Next(); } break;
+            case 17:
+                if (now - amostraAp > 10) { amostraAp = now; W($"A/P {dt:0} s: proa {s.Diag.Hdg:000} alt {s.Z * FlightModel.FT:0} vel {s.Diag.Ias:0} vs {s.Diag.Vsi:0}"); }
+                if (dt > 100)
+                {
+                    W($"A/P no fim: ligado {f.AutoPilot} proa {s.Diag.Hdg:000} alt {s.Z * FlightModel.FT:0} ft vel {s.Diag.Ias:0} kt manete {f.Ctl.Throttle:0.00}");
+                    Tela("n1_painel_ap");
+                    f.AlternarPiloto();
+                    f.SetCockpit(true);
+                    f.PitchOverride = -0.8; f.ThrottleOverride = 0;
+                    Next();
+                }
+                break;
+            case 18: if (dt > 0.6) { f.cam.transform.Rotate(32, 0, 0); Foto(f.cam, "n2_manche_frente"); f.PitchOverride = 0.8; f.ThrottleOverride = 1; Next(); } break;
+            case 19: if (dt > 0.6) { f.cam.transform.Rotate(32, 0, 0); Foto(f.cam, "n3_manche_atras"); f.PitchOverride = 0; f.ThrottleOverride = 0.6; Next(); } break;
+            case 20:
+                if (dt > 1)
+                {
+                    mouseTeste = InputSystem.AddDevice<Mouse>();
+                    Next();
+                }
+                break;
+            case 21:
+                if (dt > 0.3)
+                {
+                    var hud = f.GetComponent<Hud>();
+                    var lista = (System.Collections.IList)typeof(Hud).GetField("botoes", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(hud);
+                    var p = (Vector2)f.cam.WorldToScreenPoint(f.model.TransformPoint(f.Rig.PainelPara(f.Fit.EyeLocal)));
+                    InputSystem.QueueStateEvent(mouseTeste, new MouseState { position = p });
+                    if (lista.Count == 0) { phaseT = now; break; }
+                    foreach (var item in lista)
+                    {
+                        var t = item.GetType();
+                        if ((string)t.GetField("Item2").GetValue(item) != "FAROL") continue;
+                        p = f.cam.WorldToScreenPoint(f.model.TransformPoint((Vector3)t.GetField("Item1").GetValue(item)));
+                        InputSystem.QueueStateEvent(mouseTeste, new MouseState { position = p });
+                    }
+                    W($"botoes {lista.Count} mouse em {p} tela {Screen.width}x{Screen.height} farol {f.LandingLight}");
+                    foreach (var d in f.Rig.Telas)
+                    {
+                        var args = new object[] { d, null };
+                        typeof(Hud).GetMethod("Retangulo", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(hud, args);
+                        W($"tela cabine cicla {d.Cicla} area {(Rect)args[1]}");
+                    }
+                    posMouse = p;
+                    Next();
+                }
+                break;
+            case 22: if (dt > 0.5) { Tela("n4_cabine_clique"); InputSystem.QueueStateEvent(mouseTeste, new MouseState { position = posMouse }.WithButton(MouseButton.Left)); Next(); } break;
+            case 23: if (dt > 0.5) { InputSystem.QueueStateEvent(mouseTeste, new MouseState { position = posMouse }); W($"apos clique: farol {f.LandingLight}"); Next(); } break;
+            case 24:
+                if (dt > 1)
+                {
+                    InputSystem.RemoveDevice(mouseTeste);
+                    f.SetCockpit(false);
+                    var b = BaseDb.Find("SBGR");
+                    var rw = b.pistas[0];
+                    double c = rw.rumo_verdadeiro / 57.29578, d = 6000;
+                    double lat = rw.cabeceira_a.lat / 57.29578 - d * Math.Cos(c) / FlightModel.RE;
+                    double lon = rw.cabeceira_a.lon / 57.29578 - d * Math.Sin(c) / (FlightModel.RE * Math.Cos(lat));
+                    f.Teleport(lat, lon, b.elevacao_m + 330, c, 90);
+                    f.Ctl.GearDown = true;
+                    Next();
+                }
+                break;
+            case 25:
+                if (dt > 8)
+                {
+                    bool ok = Ils.Buscar(f.S, out var a);
+                    W($"ILS {ok} {a.Icao} {a.Pista} dist {a.Distancia:0} lat {a.Lateral:0.00} rampa {a.Rampa:0.00}");
+                    Tela("n5_ils");
+                    Next();
+                }
+                break;
+            case 26:
+                if (dt > 2)
+                {
+                    Trafego.Voo melhor = null; double dmin = 1e12;
+                    foreach (var v in k.Trafego.Voos)
+                    {
+                        double dd = Cm.Dist(v.Pos, k.Sess.Pl.Pos);
+                        if (v.Pos.Z > 2000 && dd < dmin) { dmin = dd; melhor = v; }
+                    }
+                    W($"trafego {k.Trafego.Total} civis {k.Sess.Civis.Count} mais perto {melhor?.Nome} {melhor?.Tipo} {dmin / 1000:0} km");
+                    if (melhor == null) { if (dt > 25) { Finish(3, "sem trafego"); } break; }
+                    alvo = melhor;
+                    Atras(f, k, 900);
+                    Next();
+                }
+                break;
+            case 27: if (dt > 6) { Atras(f, k, 600); Next(); } break;
+            case 28:
+                if (dt > 2)
+                {
+                    for (int i = 0; i < 12 && !ReferenceEquals(k.Sess.Tgt, alvo.Unidade); i++) k.Sess.CycleTarget();
+                    Next();
+                }
+                break;
+            case 29:
+                if (dt > 1)
+                {
+                    W($"alvo travado no civil: {ReferenceEquals(k.Sess.Tgt, alvo.Unidade)} {alvo.Nome} {alvo.Tipo} visual {Modelo(alvo) != null} dist {Cm.Dist(alvo.Pos, k.Sess.Pl.Pos):0}");
+                    Tela("n6_civil_alvo");
+                    if (Modelo(alvo) != null)
+                    {
+                        var go = new GameObject("CamTeste").AddComponent<Camera>();
+                        go.CopyFrom(f.cam);
+                        go.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
+                        var t = Modelo(alvo).transform;
+                        go.fieldOfView = 30;
+                        go.transform.position = t.position + t.right * 85 - t.up * 22 + t.forward * 30;
+                        go.transform.LookAt(t.position);
+                        Foto(go, "n7_civil_perto");
+                        UnityEngine.Object.Destroy(go.gameObject);
+                    }
+                    Next();
+                }
+                break;
+            case 30:
+                if (dt > 40)
+                {
+                    W($"trafego: {k.Trafego.Total} voos, saltos acima de 500 m: {saltos} (pior excesso {piorSalto:0} m), removidos {sumidos}");
+                    InputSystem.RemoveDevice(padTeste);
+                    Finish(0, "novidades ok");
+                }
+                break;
+        }
+    }
+
+    static Vector2 posMouse;
+    static double amostraAp;
+
+    static GameObject Modelo(Trafego.Voo v) => (GameObject)typeof(Trafego.Voo).GetField("Visual", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(v);
+
+    static void Atras(FlightController f, Combate k, double dist)
+    {
+        var v = alvo.Vel;
+        double h = Math.Atan2(v.X, v.Y), vh = Math.Max(Math.Sqrt(v.X * v.X + v.Y * v.Y), 90);
+        var eu = k.Sess.Pl.Pos;
+        double dn = alvo.Pos.Y - eu.Y - dist * Math.Cos(h), de = alvo.Pos.X - eu.X - dist * Math.Sin(h);
+        double lat = f.S.Lat + dn / FlightModel.RE;
+        f.Teleport(lat, f.S.Lon + de / (FlightModel.RE * Math.Cos(lat)), alvo.Pos.Z + 20, h, vh);
+        f.PitchOverride = null;
+    }
+
+    static Keyboard tecladoTeste;
+    static Joystick joyTeste;
+    static string prefsAntes;
+
+    static void Gatilho(bool apertado)
+    {
+        using (StateEvent.From(joyTeste, out var ev)) { joyTeste.trigger.WriteValueIntoEvent(apertado ? 1f : 0f, ev); InputSystem.QueueEvent(ev); }
+    }
+
+    static void Manche(float x, float y)
+    {
+        using (StateEvent.From(joyTeste, out var ev)) { joyTeste.stick.WriteValueIntoEvent(new Vector2(x, y), ev); InputSystem.QueueEvent(ev); }
+    }
+
+    static void TickConfig(double now)
+    {
+        double dt = now - phaseT;
+        void Next() { phase++; phaseT = now; }
+        var s = UnityEngine.Object.FindFirstObjectByType<Saguao>();
+        var f = UnityEngine.Object.FindFirstObjectByType<FlightController>();
+        const double P = 0.5;
+        switch (phase)
+        {
+            case 0:
+                prefsAntes = PlayerPrefs.GetString("fab.controles", "");
+                PlayerPrefs.DeleteKey("fab.controles");
+                tecladoTeste = InputSystem.AddDevice<Keyboard>();
+                joyTeste = InputSystem.AddDevice<Joystick>();
+                Next();
+                break;
+            case 1: if (dt > 5) { Tela("c0_entrada"); Next(); } break;
+            case 2: if (dt > 1) { s.Selecionar(1); s.Next(); Next(); } break;
+            case 3: if (dt > 1) { W($"tela {s.Tela}"); Tela("c1_teclado"); s.Selecionar(2 + (int)Acao.Trem); s.Next(); Next(); } break;
+            case 4: if (dt > 1) { Tela("c2_escutando"); InputSystem.QueueStateEvent(tecladoTeste, new KeyboardState(Key.F5)); Next(); } break;
+            case 5: if (dt > P) { InputSystem.QueueStateEvent(tecladoTeste, new KeyboardState()); W($"tecla do trem: {Mapeamento.Tecla(Acao.Trem)} escutando {s.Capturando}"); Next(); } break;
+            case 6: if (dt > P) { s.Selecionar(1); s.Next(); Next(); } break;
+            case 7: if (dt > 1) { Tela("c3_joystick"); s.Selecionar(2 + 5 + (int)Acao.Trem - (int)Acao.Canhao); s.Next(); Next(); } break;
+            case 8: if (dt > P) { Gatilho(true); Next(); } break;
+            case 9: if (dt > P) { Gatilho(false); W($"botao do trem: {Mapeamento.NomeLigacao(Acao.Trem)} | disparo: {Mapeamento.NomeLigacao(Acao.Atirar)}"); Next(); } break;
+            case 10: if (dt > P) { s.Selecionar(2 + (int)EixoVoo.Potencia); s.Next(); Next(); } break;
+            case 11: if (dt > P) { Manche(0, 1); Next(); } break;
+            case 12:
+                if (dt > 2)
+                {
+                    bool tem = Mapeamento.Eixo(EixoVoo.Potencia, out float v);
+                    W($"eixo potencia: {Mapeamento.NomeLigacao(EixoVoo.Potencia)} valor {tem} {v:0.00} | arfagem: {Mapeamento.NomeLigacao(EixoVoo.Arfagem)}");
+                    Tela("c4_capturado");
+                    Manche(0, 0);
+                    Next();
+                }
+                break;
+            case 13: if (dt > 1) { s.Back(); W($"voltar: tela {s.Tela}"); UnityEngine.SceneManagement.SceneManager.LoadScene("Voo"); Next(); } break;
+            case 14: if (f != null && f.Ready) { Next(); } break;
+            case 15: if (dt > 2) { W($"voo: trem pedido {f.Ctl.GearDown}"); InputSystem.QueueStateEvent(tecladoTeste, new KeyboardState(Key.F5)); Next(); } break;
+            case 16: if (dt > P) { InputSystem.QueueStateEvent(tecladoTeste, new KeyboardState()); W($"F5: trem pedido {f.Ctl.GearDown}"); Next(); } break;
+            case 17: if (dt > P) { Gatilho(true); Next(); } break;
+            case 18: if (dt > P) { Gatilho(false); W($"botao do joystick: trem pedido {f.Ctl.GearDown}"); Next(); } break;
+            case 19: if (dt > P) { Manche(1, 0.8f); Next(); } break;
+            case 20:
+                if (dt > 1)
+                {
+                    W($"manche: rolagem {f.Ctl.Roll:0.00} potencia {f.Ctl.Throttle:0.00}");
+                    if (prefsAntes.Length > 0) PlayerPrefs.SetString("fab.controles", prefsAntes); else PlayerPrefs.DeleteKey("fab.controles");
+                    PlayerPrefs.Save();
+                    InputSystem.RemoveDevice(tecladoTeste); InputSystem.RemoveDevice(joyTeste);
+                    Finish(0, "configuracoes ok");
+                }
+                break;
         }
     }
 
@@ -263,7 +521,7 @@ public static class FabAutoTest
         double dt = now - phaseT;
         var s = f.S;
         void Next() { phase++; phaseT = now; }
-        string Motor() => $"N {s.N:0.00} empuxo {s.Thrust:0} fluxo {s.Flow * 3600:0} kg/h IAS {s.Diag.Ias * 1.944:0} Z {s.Z:0} corte {f.Ctl.EngineCut}";
+        string Motor() => $"N {s.N:0.00} empuxo {s.Thrust:0} fluxo {s.Flow * 3600:0} kg/h IAS {s.Diag.Ias:0} Z {s.Z:0} corte {f.Ctl.EngineCut}";
         if (phase > 5) Level(f);
         switch (phase)
         {
@@ -276,6 +534,25 @@ public static class FabAutoTest
             case 6: if (dt > 5) { W("motor ligado: " + Motor()); f.Ctl.EngineCut = true; Next(); } break;
             case 7: if (dt > 8) { W("motor cortado: " + Motor()); f.Ctl.EngineCut = false; Next(); } break;
             case 8: if (dt > 8) { W("apos partida: " + Motor()); Finish(0, "motor ok"); } break;
+        }
+    }
+
+    static double amostraVel;
+
+    static void TickVelocidade(FlightController f, double now)
+    {
+        double dt = now - phaseT;
+        var s = f.S;
+        void Next() { phase++; phaseT = now; amostraVel = 0; }
+        string V() => $"IAS {s.Diag.Ias:0} GS {s.Diag.Gs * FlightModel.KT:0} M {s.Diag.Mach:0.00} alt {s.Z * FlightModel.FT:0} flap {f.Ctl.FlapIdx} manete {f.Ctl.Throttle:0.00} pos {s.Ab:0.00}";
+        if (phase == 2 || phase == 3) { if (now - amostraVel > 15) { amostraVel = now; W($"{dt:0} s: {V()}"); } }
+        switch (phase)
+        {
+            case 0: f.Teleport(s.Lat, s.Lon, 11520, s.Diag.Hdg / 57.29578, 187); f.SetCockpit(true); Next(); break;
+            case 1: if (dt > 0.2) { f.Ctl.FlapIdx = 2; f.Ctl.GearDown = false; f.ThrottleOverride = 1; Next(); } break;
+            case 2: Level(f); if (dt > 90) { Tela("v1_mach"); f.ThrottleOverride = null; f.PitchOverride = null; f.AlternarPiloto(); f.AjustarPiloto(0, (int)((450 - f.ApKt) / 5), 0); W($"A/P pedido {f.ApKt} kt"); Next(); } break;
+            case 3: if (dt > 60) { Tela("v2_piloto"); Next(); } break;
+            case 4: if (dt > 2) Finish(0, "velocidade ok"); break;
         }
     }
 

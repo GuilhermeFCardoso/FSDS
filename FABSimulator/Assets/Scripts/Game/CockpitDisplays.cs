@@ -82,8 +82,13 @@ namespace FABSim.Game
 
         public void ProximaPagina()
         {
-            foreach (var t in telas)
-                if (t.Cicla) t.Pagina = t.Pagina == Eng ? Sms : t.Pagina == Sms ? Nav : Eng;
+            for (int i = 0; i < telas.Count; i++) ProximaPagina(i);
+        }
+
+        public void ProximaPagina(int i)
+        {
+            var t = telas[i];
+            if (t.Cicla) t.Pagina = t.Pagina == Eng ? Sms : t.Pagina == Sms ? Nav : Eng;
         }
 
         public void Atualizar()
@@ -211,7 +216,7 @@ namespace FABSim.Game
         void DrawReserva(Rect r)
         {
             Bloco(r, Color.black);
-            float kt = (float)(F.S.Diag.Ias * 1.943844), ft = (float)(F.S.Z * 3.28084), R = Mathf.Min(r.height, r.width / 2) * 0.47f;
+            float kt = (float)F.S.Diag.Ias, ft = (float)(F.S.Z * 3.28084), R = Mathf.Min(r.height, r.width / 2) * 0.47f;
             Mostrador(new Vector2(r.x + r.width * 0.25f, r.center.y), R, kt / 500, "KT", $"{kt:0}");
             Mostrador(new Vector2(r.x + r.width * 0.75f, r.center.y), R, Mathf.Repeat(ft, 1000) / 1000, "FT", $"{ft:0}");
         }
@@ -241,7 +246,7 @@ namespace FABSim.Game
             Dot(c, 5, Ambar);
             Bloco(new Rect(r.x, r.y, 86, r.height), new Color(0, 0, 0, 0.62f));
             Bloco(new Rect(r.xMax - 86, r.y, 86, r.height), new Color(0, 0, 0, 0.62f));
-            double kt = d.Ias * 1.943844, ft = s.Z * 3.28084;
+            double kt = d.Ias, ft = s.Z * 3.28084;
             for (int i = -3; i <= 3; i++)
             {
                 double v = Math.Round(kt / 20) * 20 + i * 20; float yv = c.y - (float)(v - kt) * 2.6f;
@@ -253,6 +258,8 @@ namespace FABSim.Game
             Bloco(new Rect(r.xMax - 92, c.y - 21, 92, 42), Color.black);
             Txt($"{kt:0}", new Vector2(r.x + 78, c.y), 30, Verde, TextAnchor.MiddleRight);
             Txt($"{ft:0}", new Vector2(r.xMax - 88, c.y), 25, Verde, TextAnchor.MiddleLeft);
+            Txt("IAS", new Vector2(r.x + 43, r.y + 12), 16, Color.white);
+            Txt($"GS {d.Gs * FlightModel.KT:0}", new Vector2(r.x + 6, r.yMax - 46), 18, Verde, TextAnchor.MiddleLeft);
             Txt($"M {d.Mach:0.00}", new Vector2(r.x + 6, r.yMax - 22), 20, Verde, TextAnchor.MiddleLeft);
             Txt($"{d.Vsi:+0;-0;0} ft/min", new Vector2(r.xMax - 6, r.yMax - 22), 18, Verde, TextAnchor.MiddleRight);
             Bloco(new Rect(c.x - 62, r.y, 124, 36), Color.black);

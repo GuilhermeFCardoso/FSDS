@@ -31,6 +31,16 @@ MonoBehaviour:
     prefab: {fileID: -6689036041284674117, guid: 5911106abced30143b91e709f193c2da, type: 3}
   - key: EUA_P8
     prefab: {fileID: -6689036041284674117, guid: 08a962fb504c91a4ba71f954fd4517b3, type: 3}
+  - key: CIV_B38M
+    prefab: {fileID: -6689036041284674117, guid: ad85846680141184f8d4a23b2e157e2c, type: 3}
+  - key: CIV_B738
+    prefab: {fileID: -6689036041284674117, guid: 76de5333c40ddea45824ed10a45fe198, type: 3}
+  - key: CIV_A320
+    prefab: {fileID: -6689036041284674117, guid: db28b6562d5cc404e999d86f15df66c6, type: 3}
+  - key: CIV_E175
+    prefab: {fileID: -6689036041284674117, guid: c95aab8797440c14b9bd10bb8aa3ca23, type: 3}
+  - key: CIV_B789
+    prefab: {fileID: -6689036041284674117, guid: ef170385b433a74498e221517d6cbc74, type: 3}
   - key: ARG_Mirage3
     prefab: {fileID: -6689036041284674117, guid: b7773ac0f16999f40aad1415e3bde849, type: 3}
   - key: ARG_A4X

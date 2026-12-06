@@ -150,7 +150,7 @@
   },
   {
    "icao": "SBBR",
-   "nome": "Aeroporto de Brasília",
+   "nome": "Aeroporto de Brasília · CINDACTA I",
    "lat": -15.869167,
    "lon": -47.920834,
    "elevacao_m": 1066,
@@ -651,7 +651,7 @@
   },
   {
    "icao": "SBEG",
-   "nome": "Aeroporto de Manaus / Eduardo Gomes",
+   "nome": "Aeroporto de Manaus / Eduardo Gomes · CINDACTA IV",
    "lat": -3.03861,
    "lon": -60.049702,
    "elevacao_m": 80,
@@ -684,7 +684,7 @@
   },
   {
    "icao": "SBRF",
-   "nome": "Aeroporto do Recife / Guararapes",
+   "nome": "Aeroporto do Recife / Guararapes · CINDACTA III",
    "lat": -8.12747,
    "lon": -34.922961,
    "elevacao_m": 10,
@@ -864,6 +864,39 @@
      "fonte": {
       "dimensoes": "OurAirports",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 5121266)"
+     },
+     "geometria_divergente": false,
+     "estimado": false
+    }
+   ]
+  },
+  {
+   "icao": "SBBI",
+   "nome": "Aeroporto de Bacacheri (Curitiba) · CINDACTA II",
+   "lat": -25.4051,
+   "lon": -49.231998,
+   "elevacao_m": 932,
+   "fonte_aerodromo": "OurAirports",
+   "pistas": [
+    {
+     "ident": "18/36",
+     "cabeceira_a": {
+      "ident": "18",
+      "lat": -25.399276,
+      "lon": -49.234588
+     },
+     "cabeceira_b": {
+      "ident": "36",
+      "lat": -25.410838,
+      "lon": -49.229389
+     },
+     "comprimento_m": 1390,
+     "comprimento_osm_m": 1388,
+     "largura_m": 30,
+     "rumo_verdadeiro": 157.9,
+     "fonte": {
+      "dimensoes": "OurAirports",
+      "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, way 24897763)"
      },
      "geometria_divergente": false,
      "estimado": false

@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 namespace FABSim.Game
 {
     [DefaultExecutionOrder(20)]
-    public sealed class Hud : MonoBehaviour
+    public sealed partial class Hud : MonoBehaviour
     {
         struct Seg { public Vector2 A, B; public Color C; public float W; }
         struct Circ { public Vector2 P; public float R, W; public Color C; public bool Fill; }
@@ -26,6 +26,7 @@ namespace FABSim.Game
         readonly List<Label> toastLabels = new List<Label>();
         float W, H;
         MapaTatico mapa;
+        PainelPiloto painelPiloto;
         CockpitDisplays telas;
         public MapaTatico Mapa => mapa;
         public CockpitDisplays Telas => telas;
@@ -83,6 +84,8 @@ namespace FABSim.Game
             var st = new Label("Defendendo a Soberania Nacional") { pickingMode = PickingMode.Ignore }; st.style.color = BL; st.style.fontSize = 22; st.style.marginBottom = 40;
             loadingText = new Label { pickingMode = PickingMode.Ignore }; loadingText.style.color = new Color(.8f, .85f, .9f); loadingText.style.fontSize = 20;
             loading.Add(t); loading.Add(st); loading.Add(loadingText);
+
+            painelPiloto = new PainelPiloto(root, F);
 
             overlay = Abs(root); Fill(overlay);
             overlay.style.backgroundColor = new Color(0.01f, 0.03f, 0.05f, 0.82f);
@@ -147,7 +150,7 @@ namespace FABSim.Game
             segs.Clear(); circs.Clear(); blocos.Clear(); labelUse = 0;
             bool ready = F.Ready && K != null && K.Sess != null;
             loading.style.display = ready ? DisplayStyle.None : DisplayStyle.Flex;
-            if (!ready) { loadingText.text = F.Status; Hide(); return; }
+            if (!ready) { loadingText.text = F.Status; painelPiloto.Atualizar(false); Hide(); return; }
             var s = F.S;
             if (F.Input.NextPage) telas?.ProximaPagina();
             telas?.Atualizar();
@@ -170,9 +173,13 @@ namespace FABSim.Game
                     DrawStatus();
                     DrawScope();
                     DrawNav();
+                    DrawIls();
                 }
+                if (F.Cockpit && !F.Paused) DrawCabine();
             }
-            if (F.Input.MenuAberto && !mapa.Aberto) DrawMenuComandos();
+            F.Input.MapaAberto = mapa.Aberto;
+            painelPiloto.Atualizar(F.AutoPilot && !mapa.Aberto && s.Crashed.Length == 0);
+            if (F.Input.MenuAberto) DrawMenuComandos();
             DrawRadio();
             UpdateOverlay();
             hurt.style.backgroundColor = new Color(0.8f, 0.05f, 0, Mathf.Clamp01(K.HurtFlash) * 0.35f);
@@ -253,6 +260,7 @@ namespace FABSim.Game
             Txt($"M {d.Mach:0.00}", C + new Vector2(-tx - 40, ty + 26), 17, G);
             Txt($"G {d.Nz:0.0}", C + new Vector2(-tx - 40, ty + 48), 17, d.Nz > F.Ac.NzLimitHigh * 0.9 ? AM : G);
             Txt($"AoA {d.Alpha * 57.3:0}", C + new Vector2(-tx - 40, ty + 70), 15, GD);
+            Txt($"GS {d.Gs * FlightModel.KT:0}", C + new Vector2(-tx - 40, ty + 92), 15, G);
             Txt($"RA {d.Agl * FlightModel.FT:0}", C + new Vector2(tx + 40, ty + 26), 17, d.Agl < 300 ? AM : G);
             Txt($"VS {d.Vsi:0}", C + new Vector2(tx + 40, ty + 48), 15, GD);
             Txt($"{s.Throttle * 100:0}%{(s.Ab > 0.05 ? " A/B" : "")}", C + new Vector2(tx + 40, ty + 70), 15, s.Ab > 0.05 ? AM : GD);
@@ -342,17 +350,19 @@ namespace FABSim.Game
                 double range = Cm.Dist(s.Tgt.Pos, s.Pl.Pos);
                 if (Proj(tp, out var tgt) && tgt.x > 0 && tgt.x < W && tgt.y > 0 && tgt.y < H)
                 {
-                    Box(tgt, 18, 18, s.Tgt is AirUnit ? AM : G, 2);
-                    Txt($"{s.Tgt.Name}  {range / 1000:0.0} km", tgt + new Vector2(0, -32), 15, AM);
+                    var civil = s.Tgt as CivilUnit;
+                    Box(tgt, 18, 18, civil != null ? Color.white : s.Tgt is AirUnit ? AM : G, 2);
+                    Txt($"{s.Tgt.Name}  {range / 1000:0.0} km", tgt + new Vector2(0, -32), 15, civil != null ? Color.white : AM);
+                    if (civil != null) Txt($"CIVIL {civil.Tipo} · FL{civil.Pos.Z * 3.281 / 100:000} · GS {Math.Sqrt(civil.Vel.X * civil.Vel.X + civil.Vel.Y * civil.Vel.Y) * FlightModel.KT:0} kt · rumo {(Math.Atan2(civil.Vel.X, civil.Vel.Y) * 57.2958 + 360) % 360:000}°", tgt + new Vector2(0, 34), 14, Color.white);
                 }
                 else DrawOffscreen(tp, C);
 
-                if (s.Sel == WeaponKind.Gun && s.GunLead(out var ld, out _, out double r) && r < 2500 && ProjDir(Combate.Dir(ld), out var lead))
+                if (s.Sel == WeaponKind.Gun && !(s.Tgt is CivilUnit) && s.GunLead(out var ld, out _, out double r) && r < 2500 && ProjDir(Combate.Dir(ld), out var lead))
                 {
                     Ring(lead, 13, G, 2); Dot(lead, 2, G);
                     Txt($"{r:0} m", lead + new Vector2(38, 0), 14, G);
                 }
-                if (s.Sel == WeaponKind.Aam)
+                if (s.Sel == WeaponKind.Aam && !(s.Tgt is CivilUnit))
                 {
                     if (Proj(tp, out var seek))
                     {
@@ -467,6 +477,7 @@ namespace FABSim.Game
             if (F.Ctl.Parking) Txt("FREIO ESTAC.", bl + new Vector2(0, 68), 15, AM, TextAnchor.MiddleLeft);
             string sistemas = (F.Ctl.EngineCut ? "MOTOR CORTADO  " : "") + (F.Ctl.Reverse ? "REVERSO  " : "") + (F.AutoPilot ? "A/P  " : "") + (F.ProbeOut ? "SONDA  " : "") + (F.LandingLight ? "FAROL  " : "") + (F.TemArmamento && !F.MasterArm ? "ARM SEGURO" : "");
             if (sistemas.Length > 0) Txt(sistemas, bl + new Vector2(130, 68), 15, G, TextAnchor.MiddleLeft);
+            Txt($"VENTO {F.VentoDe:000}°/{F.VentoKt:0} kt", bl + new Vector2(0, 90), 15, GD, TextAnchor.MiddleLeft);
             if (K.Ativo != null && sess.Wave > 0)
                 Txt($"{K.Ativo.nome}: contatos a {K.AmeacaKm:0} km", bl + new Vector2(0, -26), 16, K.AmeacaKm < K.Ativo.raio_de_seguranca_km + 20 ? RD : AM, TextAnchor.MiddleLeft);
             double dh = Cm.Dist(new V3(sess.Pl.Pos.X, sess.Pl.Pos.Y, 0), new V3(sess.Home.X, sess.Home.Y, 0));
@@ -481,7 +492,7 @@ namespace FABSim.Game
             foreach (var v in K.Trafego.Voos)
             {
                 double d = Cm.Dist(v.Pos, K.Sess.Pl.Pos);
-                if (d > 30000 || !Proj(K.World(v.Pos), out var p) || p.x < 0 || p.x > W || p.y < 0 || p.y > H) continue;
+                if (v.Unidade == K.Sess.Tgt || d > 30000 || !Proj(K.World(v.Pos), out var p) || p.x < 0 || p.x > W || p.y < 0 || p.y > H) continue;
                 var c = new Color(0.9f, 0.95f, 1f, 0.8f);
                 Ring(p, 6, c, 1.2f);
                 Txt($"{v.Nome} {v.Tipo}  {d / 1000:0} km", p + new Vector2(0, -16), 13, c);
@@ -530,6 +541,7 @@ namespace FABSim.Game
                     var q = Plot(v.Pos);
                     if (!Inside(q)) continue;
                     civis++;
+                    if (v.Unidade == s.Tgt) Ring(q, 10, Color.white, 1.8f);
                     float a = (float)(v.Rumo * Mathf.Deg2Rad) - hdg;
                     Vector2 Ponta(float ang, float r) => q + new Vector2(Mathf.Sin(a + ang), -Mathf.Cos(a + ang)) * r;
                     Line(Ponta(0, 7), Ponta(2.5f, 5), Color.white, 1.6f); Line(Ponta(0, 7), Ponta(-2.5f, 5), Color.white, 1.6f); Line(Ponta(2.5f, 5), Ponta(-2.5f, 5), Color.white, 1.6f);
@@ -562,6 +574,10 @@ namespace FABSim.Game
                 case FabInput.Cmd.Estacionamento: return F.Ctl.Parking ? "LIGADO" : "SOLTO";
                 case FabInput.Cmd.Compensador: return $"{F.Ctl.Trim * 100:+0;-0;0}%";
                 case FabInput.Cmd.Piloto: return F.AutoPilot ? "LIGADO" : "DESLIGADO";
+                case FabInput.Cmd.PilotoRumo: return $"{F.ApProa:000}°";
+                case FabInput.Cmd.PilotoAlt: return $"{F.ApAltFt} ft";
+                case FabInput.Cmd.PilotoVel: return F.ApAcel ? $"{F.ApKt} kt" : "MANUAL";
+                case FabInput.Cmd.PilotoNav: return F.ApNav ? "LIGADO" : "DESLIGADO";
                 case FabInput.Cmd.Sonda: return F.ProbeOut ? "ESTENDIDA" : "RECOLHIDA";
                 case FabInput.Cmd.Farol: return F.LandingLight ? "LIGADO" : "DESLIGADO";
                 case FabInput.Cmd.Motor: return F.Ctl.EngineCut ? "CORTADO" : "LIGADO";
@@ -585,7 +601,9 @@ namespace FABSim.Game
                 Txt(FabInput.Nome(itens[i]), new Vector2(p.x + 16, y), 16, sel ? Color.white : new Color(1, 1, 1, 0.75f), TextAnchor.MiddleLeft);
                 Txt(EstadoComando(itens[i]), new Vector2(p.x + Largura - 16, y), 15, G, TextAnchor.MiddleRight);
             }
-            string ajuda = itens[F.Input.MenuIdx] == FabInput.Cmd.Compensador ? "↑↓ escolhe   ← → ajusta" : "↑↓ escolhe   → aciona";
+            var atual = itens[F.Input.MenuIdx];
+            bool ajusta = atual == FabInput.Cmd.Compensador || atual == FabInput.Cmd.PilotoRumo || atual == FabInput.Cmd.PilotoAlt || atual == FabInput.Cmd.PilotoVel;
+            string ajuda = ajusta ? "↑↓ escolhe   ← → ajusta" : "↑↓ escolhe   → aciona";
             Txt(ajuda, new Vector2(p.x + 16, p.y + 56 + itens.Count * Linha + 16), 15, AM, TextAnchor.MiddleLeft);
         }
 

@@ -57,6 +57,12 @@ public static class FabBootstrap
         SaveMat(tela, "FabTela");
         Lit("FabMetal", new Color(0.42f, 0.44f, 0.46f), 0.4f);
         Lit("FabDestroco", new Color(0.03f, 0.03f, 0.03f), 0.05f);
+        RegistrarModelos();
+    }
+
+    [MenuItem("FAB Simulator/Registrar modelos")]
+    public static void RegistrarModelos()
+    {
         string path = "Assets/Resources/FabModels.asset";
         var lib = AssetDatabase.LoadAssetAtPath<ModelLibrary>(path);
         if (lib == null) { lib = ScriptableObject.CreateInstance<ModelLibrary>(); AssetDatabase.CreateAsset(lib, path); }
@@ -68,6 +74,7 @@ public static class FabBootstrap
             lib.entries.Add(new ModelLibrary.Entry { key = kv.Key, prefab = prefab });
         }
         EditorUtility.SetDirty(lib);
+        AssetDatabase.SaveAssets();
     }
 
     static void SaveMat(Material m, string name)

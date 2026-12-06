@@ -147,6 +147,14 @@ namespace FABSim.Core
         public bool Moving => MoveE != 0 || MoveN != 0;
     }
 
+    // Trafego civil: pode ser designado e identificado, mas nunca recebe disparo.
+    public sealed class CivilUnit : Entity
+    {
+        public string Tipo;
+        public bool Gone;
+        public override bool Valid => !Gone;
+    }
+
     public sealed class FlareObj : Entity
     {
         public double Life = 5.5, Age;
@@ -182,6 +190,7 @@ namespace FABSim.Core
 
         public readonly PlayerEntity Pl = new PlayerEntity { Name = "Você", R = 7, Hp = 100, HpMax = 100 };
         public readonly List<AirUnit> Air = new List<AirUnit>();
+        public readonly List<CivilUnit> Civis = new List<CivilUnit>();
         public readonly List<GroundUnit> Gnd = new List<GroundUnit>();
         public readonly List<Bullet> Bullets = new List<Bullet>();
         public readonly List<Missile> Missiles = new List<Missile>();
@@ -723,7 +732,7 @@ namespace FABSim.Core
 
         void UpdateLockAndTarget(double dt)
         {
-            if (Tgt != null && (!Tgt.Valid || Cm.Dist(Tgt.Pos, Pl.Pos) > 25000 || (Sel == WeaponKind.Aam && Tgt is GroundUnit) || (GroundSel && Tgt is AirUnit))) Tgt = null;
+            if (Tgt != null && (!Tgt.Valid || Cm.Dist(Tgt.Pos, Pl.Pos) > (Tgt is CivilUnit ? 60000 : 25000) || (Sel == WeaponKind.Aam && Tgt is GroundUnit) || (GroundSel && !(Tgt is GroundUnit)))) Tgt = null;
             if (Tgt == null)
             {
                 Entity best = null;
@@ -745,6 +754,16 @@ namespace FABSim.Core
                         if (!g.Alive || Cm.Dist(g.Pos, Pl.Pos) > lim) continue;
                         double ang = Cm.Angle(Pl.Fwd, g.Pos - Pl.Pos);
                         if (ang < ba) { ba = ang; best = g; }
+                    }
+                }
+                if (best == null && !GroundSel)
+                {
+                    ba = 0.12;
+                    foreach (var c in Civis)
+                    {
+                        if (Cm.Dist(c.Pos, Pl.Pos) > 30000) continue;
+                        double ang = Cm.Angle(Pl.Fwd, c.Pos - Pl.Pos);
+                        if (ang < ba) { ba = ang; best = c; }
                     }
                 }
                 Tgt = best;
@@ -881,8 +900,9 @@ namespace FABSim.Core
             double lim = GroundSel ? load.Sight.Range : 16000;
             if (!GroundSel) foreach (var a in Air) if (a.Team == Team.Red && a.Dying == 0 && Cm.Dist(a.Pos, Pl.Pos) < lim) list.Add(a);
             foreach (var g in Gnd) if (g.Alive && Cm.Dist(g.Pos, Pl.Pos) < lim) list.Add(g);
+            if (!GroundSel) foreach (var c in Civis) if (Cm.Dist(c.Pos, Pl.Pos) < 45000) list.Add(c);
             if (list.Count == 0) { Tgt = null; return; }
-            list.Sort((a, b) => Cm.Dist(a.Pos, Pl.Pos).CompareTo(Cm.Dist(b.Pos, Pl.Pos)));
+            list.Sort((a, b) => a is CivilUnit != b is CivilUnit ? (a is CivilUnit ? 1 : -1) : Cm.Dist(a.Pos, Pl.Pos).CompareTo(Cm.Dist(b.Pos, Pl.Pos)));
             Tgt = list[(list.IndexOf(Tgt) + 1) % list.Count];
             LockT = 0; LockOk = false;
             Ev(EventType.Select);
@@ -897,6 +917,7 @@ namespace FABSim.Core
         public void Fire()
         {
             if (!Pl.Alive || Pl.Grounded) return;
+            if (Tgt is CivilUnit && Sel == WeaponKind.Aam) { Say("ALVO CIVIL: disparo bloqueado", MsgKind.Warn); Ev(EventType.NoLock); return; }
             if (Sel == WeaponKind.Aam)
             {
                 if (W.Aam <= 0) return;

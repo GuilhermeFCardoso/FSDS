@@ -33,6 +33,11 @@ Os arquivos não ficam no repositório. Para rodar o jogo a partir de um clone, 
 | KC-390 | `KC390/source/Embraer KC-390/KC-390.fbx` | KOG_THORNS | CC BY 4.0 | [Sketchfab](https://sketchfab.com/3d-models/embraer-kc-390-millennium-ed745ffba2fe45b796cbc833116e3adc) |
 | F/A-18E | `EUA_FA18/boeing_fa-18ef_super_hornet.glb` | andertan | CC BY 4.0 | [Sketchfab](https://sketchfab.com/3d-models/f71e9fea01e24fea9b1b380161d21d38) |
 | F-22A | `EUA_F22/lockheed_martin_f-22_raptor.glb` | andertan | CC BY 4.0 | [Sketchfab](https://sketchfab.com/3d-models/7e7b3c372e374dda98e70208d09cfdcf) |
+| Tráfego civil: 737 MAX 8 | `CIV_B38M/737_max-8_free.glb` | AMPG (AMGP3D) | CC BY 4.0 | [Sketchfab](https://sketchfab.com/3d-models/737-max-8-free-197ae72ceb5441efa91b8bdc2ee37050) |
+| Tráfego civil: 737-800 | `CIV_B738/boeing737.glb` | manilov.ap | CC BY 4.0 | [Sketchfab](https://sketchfab.com/3d-models/boeing737-259de41be0c7410e86b7e79be33d6b3a) |
+| Tráfego civil: A320 | `CIV_A320/bulgaria_air_airbus_a320-214.glb` | Dave Love (Tyler_Dave) | CC BY 4.0 | [Sketchfab](https://sketchfab.com/3d-models/bulgaria-air-airbus-a320-214-ab1d295a30c1477eb8a81b072b5fbf06) |
+| Tráfego civil: E-Jet | `CIV_E175/klm_cityhopper_embraer_erj-175.glb` | car66254 | CC BY 4.0 | [Sketchfab](https://sketchfab.com/3d-models/b9775b02756b4eadab7c01f680eab3e7) |
+| Tráfego civil: 787-9 | `CIV_B789/boeing_787-9.glb` | Nobilis 2 (nobilishornet2) | CC BY 4.0 | [Sketchfab](https://sketchfab.com/3d-models/boeing-787-9-b6711e2e698e4e469675c1154a50b7a3) |
 | P-8 | `EUA_P8/boeing_p-8_poseidon.glb` | Muhamad Mirza Arrafi | CC BY 4.0 | [Sketchfab](https://sketchfab.com/3d-models/3fc134024b69403bb5df5ab3aff48919) |
 | MH-60M (substituto: SH-60B) | `EUA_SH60B/sh-60b_seahawk_helicopter.glb` | Muhamad Mirza Arrafi | CC BY 4.0 | [Sketchfab](https://sketchfab.com/3d-models/558373489bc145e292342efbe4b982ed) |
 | MH-47G (substituto: CH-47) | `EUA_CH47/boeing_ch-47_chinook_military_transport_aircraft.glb` | Muhamad Mirza Arrafi | CC BY 4.0 | [Sketchfab](https://sketchfab.com/3d-models/cdac73e931f6482e86960a326fef73bf) |
@@ -42,7 +47,7 @@ Os arquivos não ficam no repositório. Para rodar o jogo a partir de um clone, 
 | Cessna 421 | `NARCO_Cessna421/cessna_421_golden_eagle.glb` | helijah | CC BY 4.0 | [Sketchfab](https://sketchfab.com/3d-models/3d933b6fd5b447dfbc65d05228bbe902) |
 | Fragata Tamandaré | `NAVIO_Tamandare/tamandare_frigate_sem_heli.glb` | ammar_ssr (re-upload) | CC BY 4.0, autoria incerta: só uso pessoal | [Sketchfab](https://sketchfab.com/3d-models/8443b68bc2a847b0a5fcd039ba24ef7f) |
 
-O A-29 e o KC-390 são FBX com as texturas ao lado do arquivo. A fragata usada no jogo teve o helicóptero removido da versão original.
+O A-29 e o KC-390 são FBX com as texturas ao lado do arquivo. A fragata usada no jogo teve o helicóptero removido da versão original. No ERJ-175, remova do GLB as primitivas de linha e o material `Color_M05` (casca interna que escurece a fuselagem).
 
 ## Testes de paridade
 
