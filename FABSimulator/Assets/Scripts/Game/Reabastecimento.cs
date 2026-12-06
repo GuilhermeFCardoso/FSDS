@@ -38,8 +38,11 @@ namespace FABSim.Game
         {
             this.k = k; this.f = f; this.capacidade = capacidade;
             centro = k.ToEnu(m.EncontroLat * Math.PI / 180, m.EncontroLon * Math.PI / 180, Altitude);
-            var destino = BaseDb.Find(m.Destino);
-            var alvo = k.ToEnu(destino.lat * Math.PI / 180, destino.lon * Math.PI / 180, Altitude);
+            var ponto = Planejamento.DestinoPonto;
+            double dLat, dLon;
+            if (ponto != null && ponto.Nome == m.Destino) { dLat = ponto.Lat; dLon = ponto.Lon; }
+            else { var destino = BaseDb.Find(m.Destino); dLat = destino.lat; dLon = destino.lon; }
+            var alvo = k.ToEnu(dLat * Math.PI / 180, dLon * Math.PI / 180, Altitude);
             proa = Cm.Norm(new V3(alvo.X - centro.X, alvo.Y - centro.Y, 0));
             Pos = new V3(centro.X + RaioOrbita, centro.Y, Altitude);
             Dir = new V3(0, 1, 0);

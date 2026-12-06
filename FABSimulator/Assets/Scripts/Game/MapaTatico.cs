@@ -71,6 +71,8 @@ namespace FABSim.Game
         public double CentroLat { get; private set; }
         public double CentroLon { get; private set; }
         public Func<Vector2, PontoRota> PontoEm;
+        public Action<double, double> AoEscolher;
+        public VisualElement Barra => barra;
         public string Credito => Fontes[fonte].credito;
 
         public MapaTatico(VisualElement root, FlightController f)
@@ -82,7 +84,7 @@ namespace FABSim.Game
             Camada.style.backgroundColor = new Color(0.05f, 0.09f, 0.12f, 1);
             Camada.style.overflow = Overflow.Hidden;
             Camada.style.display = DisplayStyle.None;
-            root.Insert(0, Camada);
+            if (f != null) root.Insert(0, Camada); else root.Add(Camada);
             Camada.RegisterCallback<PointerDownEvent>(Apertou);
             Camada.RegisterCallback<PointerMoveEvent>(Moveu);
             Camada.RegisterCallback<PointerUpEvent>(Soltou);
@@ -93,18 +95,21 @@ namespace FABSim.Game
             barra.style.flexDirection = FlexDirection.Row; barra.style.alignItems = Align.Center;
             barra.style.paddingLeft = 16; barra.style.height = 44;
             barra.style.backgroundColor = new Color(0.02f, 0.05f, 0.07f, 0.88f);
-            var titulo = new Label("Mapa e rota"); titulo.style.color = Color.white; titulo.style.fontSize = 18; titulo.style.marginRight = 18;
+            var titulo = new Label(f != null ? "Mapa e rota" : "Escolher no mapa"); titulo.style.color = Color.white; titulo.style.fontSize = 18; titulo.style.marginRight = 18;
             barra.Add(titulo);
-            Botao("Centralizar", Centralizar);
+            if (f != null) Botao("Centralizar", Centralizar);
             botaoFonte = Botao(Fontes[1].nome, () => { fonte = (fonte + 1) % Fontes.Length; botaoFonte.text = Fontes[(fonte + 1) % Fontes.Length].nome; LimparLadrilhos(); });
-            Botao("Desfazer último", () => { if (Rota.Pontos.Count > 0) Rota.Remover(Rota.Pontos.Count - 1); });
-            Botao("Limpar rota", Rota.Limpar);
-            Botao("Fechar (N)", Fechar);
+            if (f != null)
+            {
+                Botao("Desfazer último", () => { if (Rota.Pontos.Count > 0) Rota.Remover(Rota.Pontos.Count - 1); });
+                Botao("Limpar rota", Rota.Limpar);
+                Botao("Fechar (N)", Fechar);
+            }
             barra.style.display = DisplayStyle.None;
             root.Add(barra);
         }
 
-        Button Botao(string texto, Action acao)
+        public Button Botao(string texto, Action acao)
         {
             var b = new Button(acao) { text = texto };
             b.style.fontSize = 15; b.style.height = 30; b.style.marginRight = 6;
@@ -114,11 +119,10 @@ namespace FABSim.Game
 
         public void Alternar() { if (Aberto) Fechar(); else Abrir(); }
 
-        void Abrir()
+        public void Abrir()
         {
             Aberto = true;
-            f.Paused = true;
-            Centralizar();
+            if (f != null) { f.Paused = true; Centralizar(); }
             Camada.style.display = DisplayStyle.Flex;
             barra.style.display = DisplayStyle.Flex;
         }
@@ -126,12 +130,18 @@ namespace FABSim.Game
         public void Fechar()
         {
             Aberto = false;
-            f.Paused = false;
+            if (f != null) f.Paused = false;
             Camada.style.display = DisplayStyle.None;
             barra.style.display = DisplayStyle.None;
         }
 
-        void Centralizar() { CentroLat = f.S.Lat * 180 / Math.PI; CentroLon = f.S.Lon * 180 / Math.PI; }
+        public void Centrar(double lat, double lon, int zoom)
+        {
+            CentroLat = lat; CentroLon = lon;
+            if (zoom != Zoom) { Zoom = Mathf.Clamp(zoom, MinZoom, MaxZoom); LimparLadrilhos(); }
+        }
+
+        void Centralizar() { if (f == null) return; CentroLat = f.S.Lat * 180 / Math.PI; CentroLon = f.S.Lon * 180 / Math.PI; }
 
         void MudarZoom(int d)
         {
@@ -166,7 +176,7 @@ namespace FABSim.Game
 
         void Apertou(PointerDownEvent e)
         {
-            if (e.button == 1) { RemoverPerto(e.localPosition); return; }
+            if (e.button == 1) { if (f != null) RemoverPerto(e.localPosition); return; }
             if (e.button != 0) return;
             arrastando = true; moveu = false; inicio = e.localPosition;
             Camada.CapturePointer(e.pointerId);
@@ -193,6 +203,7 @@ namespace FABSim.Game
 
         void Adicionar(Vector2 tela)
         {
+            if (AoEscolher != null) { Geo(tela, out double la, out double lo); AoEscolher(la, lo); return; }
             var sobreBase = PontoEm?.Invoke(tela);
             if (sobreBase != null) { Rota.Pontos.Add(sobreBase); return; }
             Geo(tela, out double lat, out double lon);
@@ -254,7 +265,7 @@ namespace FABSim.Game
                 if (pad.rightShoulder.wasPressedThisFrame) MudarZoom(1);
                 if (pad.leftShoulder.wasPressedThisFrame) MudarZoom(-1);
                 if (pad.buttonSouth.wasPressedThisFrame) Adicionar(new Vector2(W / 2, H / 2));
-                if (pad.buttonEast.wasPressedThisFrame && Rota.Pontos.Count > 0) Rota.Remover(Rota.Pontos.Count - 1);
+                if (f != null && pad.buttonEast.wasPressedThisFrame && Rota.Pontos.Count > 0) Rota.Remover(Rota.Pontos.Count - 1);
                 if (pad.buttonNorth.wasPressedThisFrame) Centralizar();
             }
             if (mov == Vector2.zero) return;

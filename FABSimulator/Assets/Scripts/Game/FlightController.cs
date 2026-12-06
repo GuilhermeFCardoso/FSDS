@@ -103,7 +103,12 @@ namespace FABSim.Game
             combate = GetComponent<Combate>();
             var missao = GameData.Missao(GameSession.MissaoId);
             if (missao != null) baseIcao = missao.base_de_saida;
-            if (missao != null && missao.id == "voo-livre") baseIcao = Planejamento.Origem;
+            if (missao != null && missao.id == "voo-livre")
+            {
+                var ponto = Planejamento.OrigemPonto;
+                InicioNoAr = ponto != null;
+                baseIcao = ponto != null ? BaseMaisPerto(ponto) : Planejamento.Origem;
+            }
             anchor = model.GetComponent<CesiumGlobeAnchor>();
             anchor.adjustOrientationForGlobeWhenMoving = false;
             anchor.detectTransformChanges = false;
@@ -124,25 +129,64 @@ namespace FABSim.Game
             gameObject.AddComponent<PosOrigem>();
         }
 
+        public bool InicioNoAr { get; private set; }
+
+        static string BaseMaisPerto(Aerodromo p)
+        {
+            string icao = null; double melhor = double.MaxValue;
+            foreach (var b in BaseDb.All)
+            {
+                double d = PlanoVoo.Distancia(p, new Aerodromo { Lat = b.lat, Lon = b.lon });
+                if (d < melhor) { melhor = d; icao = b.icao; }
+            }
+            return icao;
+        }
+
         async void Start()
         {
             var b = BaseDb.Find(baseIcao);
             var rw = b.pistas[Mathf.Clamp(runwayIndex, 0, b.pistas.Length - 1)];
-            startLat = rw.cabeceira_a.lat * D2R;
-            startLon = rw.cabeceira_a.lon * D2R;
-            startHdg = rw.rumo_verdadeiro * D2R;
-            double along = 120;
-            startLat += along * Math.Cos(startHdg) / FlightModel.RE;
-            startLon += along * Math.Sin(startHdg) / (FlightModel.RE * Math.Cos(startLat));
+            double along = 120, homeLat, homeLon;
+            if (InicioNoAr)
+            {
+                var o = Planejamento.OrigemPonto; var d = Planejamento.DestinoAd;
+                startLat = o.Lat * D2R; startLon = o.Lon * D2R;
+                startHdg = PlanoVoo.Distancia(o, d) > 1000 ? Rota.Rumo(o.Lat, o.Lon, d.Lat, d.Lon) * D2R : rw.rumo_verdadeiro * D2R;
+                homeLat = rw.cabeceira_a.lat * D2R; homeLon = rw.cabeceira_a.lon * D2R;
+            }
+            else
+            {
+                startLat = homeLat = rw.cabeceira_a.lat * D2R;
+                startLon = homeLon = rw.cabeceira_a.lon * D2R;
+                startHdg = rw.rumo_verdadeiro * D2R;
+                startLat += along * Math.Cos(startHdg) / FlightModel.RE;
+                startLon += along * Math.Sin(startHdg) / (FlightModel.RE * Math.Cos(startLat));
+            }
             georeference.SetOriginLongitudeLatitudeHeight(startLon * R2D, startLat * R2D, b.elevacao_m);
-            anchor.longitudeLatitudeHeight = new double3(startLon * R2D, startLat * R2D, b.elevacao_m + 100);
+            anchor.longitudeLatitudeHeight = new double3(startLon * R2D, startLat * R2D, InicioNoAr ? 9000 : b.elevacao_m + 100);
             anchor.rotationEastUpNorth = Quaternion.Euler(0, (float)(startHdg * R2D), 0);
-            SortearVento(GameData.Missao(GameSession.MissaoId)?.clima?.vento_kt ?? 0, rw.rumo_verdadeiro);
-            Status = $"Preparando as pistas de {b.nome}…";
-            await BuildBase(b);
-            groundZ = runways.Find(r => r.Data == rw).HeightAt(along);
-            Spawn();
-            GetComponent<Combate>()?.Begin(b, rw, startLat, startLon);
+            SortearVento(GameData.Missao(GameSession.MissaoId)?.clima?.vento_kt ?? 0, InicioNoAr ? startHdg * R2D : rw.rumo_verdadeiro);
+            if (InicioNoAr)
+            {
+                Status = "Carregando o terreno…";
+                anchor.Sync();
+                groundZ = b.elevacao_m;
+                float limite = Time.realtimeSinceStartup + 40;
+                while (Time.realtimeSinceStartup < limite)
+                {
+                    if (Physics.Raycast(model.position + Vector3.up * 40f, Vector3.down, out RaycastHit chao, 30000f)) { groundZ = 9000 + 40 - chao.distance; break; }
+                    await System.Threading.Tasks.Task.Yield();
+                }
+                SpawnNoAr();
+            }
+            else
+            {
+                Status = $"Preparando as pistas de {b.nome}…";
+                await BuildBase(b);
+                groundZ = runways.Find(r => r.Data == rw).HeightAt(along);
+                Spawn();
+            }
+            GetComponent<Combate>()?.Begin(b, rw, homeLat, homeLon);
             Ready = true;
             Status = "";
         }
@@ -348,6 +392,18 @@ namespace FABSim.Game
             S = FlightModel.SpawnGround(Ac, startLat, startLon, groundZ, startHdg, 0.6, clima);
             Ctl.Throttle = 0; Ctl.GearDown = true; Ctl.FlapIdx = Math.Min(1, Ac.FlapNotches.Length - 1); Ctl.Parking = true; Ctl.Trim = 0;
             S.Flaps = Ac.FlapNotches[Ctl.FlapIdx];
+            gmax = 1;
+            camYaw = (float)startHdg;
+            ApplyPose();
+        }
+
+        void SpawnNoAr()
+        {
+            var cruzeiro = Planejamento.Desempenho;
+            double z = Math.Max(groundZ + 1800, 2500);
+            S = FlightModel.SpawnAir(Ac, startLat, startLon, z, groundZ, startHdg, cruzeiro.Velocidade * 0.8, 0.6, clima);
+            Ctl.Throttle = 0.7; Ctl.GearDown = false; Ctl.FlapIdx = 0; Ctl.Parking = false; Ctl.Trim = 0;
+            S.Flaps = Ac.FlapNotches[0];
             gmax = 1;
             camYaw = (float)startHdg;
             ApplyPose();

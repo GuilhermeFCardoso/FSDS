@@ -321,9 +321,8 @@ namespace FABSim.Game
             plano = Planejamento.Calcular();
             var d = Planejamento.Desempenho;
             Lbl(left, "Plano de voo", 24, Color.white, true, 10);
-            string Nome(string icao) => icao + " · " + BaseDb.Find(icao).nome;
             string[] campos = { "Origem", "Destino", "Combustível na decolagem", "Reabastecimento" };
-            string[] valores = { Nome(Planejamento.Origem), Nome(Planejamento.Destino), $"{Planejamento.Fracao * 100:0}%  ({plano.Combustivel:0} kg)", Planejamento.NomeModo(Planejamento.Modo) };
+            string[] valores = { Planejamento.Descrever(Planejamento.OrigemAd), Planejamento.Descrever(Planejamento.DestinoAd), $"{Planejamento.Fracao * 100:0}%  ({plano.Combustivel:0} kg)", Planejamento.NomeModo(Planejamento.Modo) };
             for (int i = 0; i < campos.Length; i++)
             {
                 int campo = i;
@@ -331,6 +330,7 @@ namespace FABSim.Game
                 Lbl(r, campos[i], 13, new Color(.65f, .72f, .8f));
                 Lbl(r, "‹  " + valores[i] + "  ›", 17, Color.white, true);
             }
+            Botao(left, "ESCOLHER NO MAPA  (M)", Azul, AbrirMapa);
             Lbl(left, $"Cruzeiro: {d.Velocidade * 3.6:0} km/h a {d.Altitude:0} m · consumo {d.ConsumoKgH:0} kg/h · alcance com esta carga {d.Alcance(plano.Combustivel) / 1000:0} km", 14, new Color(.72f, .8f, .88f)).style.marginTop = 8;
             if (!Planejamento.PodeTanque) Lbl(left, "Encontro com avião tanque disponível apenas no F-39E.", 13, new Color(.55f, .62f, .7f)).style.marginTop = 4;
 
@@ -415,7 +415,7 @@ namespace FABSim.Game
                 cam.transform.position = Vector3.Lerp(cam.transform.position, new Vector3(alvo.x, modelLen * 0.42f, -modelLen * 1.75f), k);
                 cam.transform.rotation = Quaternion.LookRotation(mira - cam.transform.position);
             }
-            if (AtualizarConfiguracao()) return;
+            if (AtualizarConfiguracao() || AtualizarMapa()) return;
             var pad = Gamepad.current; var kb = Keyboard.current;
             if (pad != null)
             {
@@ -425,6 +425,7 @@ namespace FABSim.Game
                 if (pad.dpad.left.wasPressedThisFrame) Alter(-1);
                 if (pad.buttonSouth.wasPressedThisFrame) Next();
                 if (pad.buttonEast.wasPressedThisFrame) Back();
+                if (Tela == 3 && pad.buttonNorth.wasPressedThisFrame) AbrirMapa();
             }
             if (kb != null)
             {
@@ -434,6 +435,7 @@ namespace FABSim.Game
                 if (kb.leftArrowKey.wasPressedThisFrame) Alter(-1);
                 if (kb.enterKey.wasPressedThisFrame) Next();
                 if (kb.escapeKey.wasPressedThisFrame) Back();
+                if (Tela == 3 && kb.mKey.wasPressedThisFrame) AbrirMapa();
             }
         }
     }

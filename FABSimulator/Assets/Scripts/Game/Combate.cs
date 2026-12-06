@@ -171,6 +171,7 @@ namespace FABSim.Game
             Radio.Diz("Controle", $"{{indicativo}}, plano de voo para {Plano.Destino.Nome} aceito: {Plano.Distancia / 1000:0} quilômetros, tempo estimado {Rota.Tempo(Plano.Tempo)}.");
         }
 
+        bool chegouPonto;
         bool PousadoEm(double lat, double lon) => F.S.Contact && Sess.Pl.Spd < 3 && Rota.Dist(F.S.Lat * 180 / Math.PI, F.S.Lon * 180 / Math.PI, lat, lon) < 6000;
 
         void ChecarPlano()
@@ -184,6 +185,15 @@ namespace FABSim.Game
                 F.S.Fuel = F.Ac.FuelMax + GameSession.ExtraFuel();
                 Toasts.Add($"Reabastecido em {parada.Nome}");
                 Radio.Diz("Torre", "{indicativo}, reabastecimento concluído. Siga para a próxima perna quando pronto.");
+            }
+            else if (Planejamento.DestinoPonto != null)
+            {
+                if (!chegouPonto && Rota.Dist(F.S.Lat * 180 / Math.PI, F.S.Lon * 180 / Math.PI, Plano.Destino.Lat, Plano.Destino.Lon) < 3000)
+                {
+                    chegouPonto = true;
+                    Toasts.Add("Destino alcançado");
+                    Radio.Diz("Controle", "{indicativo}, destino alcançado. Siga livre ou retorne à base.");
+                }
             }
             else if (PousadoEm(Plano.Destino.Lat, Plano.Destino.Lon) && Rota.Dist(Plano.Origem.Lat, Plano.Origem.Lon, Plano.Destino.Lat, Plano.Destino.Lon) > 12000) Encerrar(null);
         }
@@ -393,7 +403,7 @@ namespace FABSim.Game
             var m = c.Missao;
             Fala("controle", $"{{indicativo}}, {{controle}}. Missão {m.titulo}.");
             if (m.objetivos != null && m.objetivos.Length > 0) Fala("controle", "Objetivo: " + m.objetivos[0].descricao);
-            Say("decolagem", 0);
+            if (!c.F.InicioNoAr) Say("decolagem", 0);
         }
 
         string Fill(string s) { foreach (var kv in vars) s = s.Replace(kv.Key, kv.Value); return s; }

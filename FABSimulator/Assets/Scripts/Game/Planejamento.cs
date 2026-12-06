@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using FABSim.Core;
 
 namespace FABSim.Game
@@ -8,6 +9,7 @@ namespace FABSim.Game
     public static class Planejamento
     {
         public static string Origem = "SBAN", Destino = "SBGL";
+        public static Aerodromo OrigemPonto, DestinoPonto;
         public static double Fracao = 1;
         public static Reabastecer Modo = Reabastecer.Pouso;
         static List<Aerodromo> bases;
@@ -17,8 +19,29 @@ namespace FABSim.Game
         {
             var p = Environment.GetEnvironmentVariable("FAB_PLANO")?.Split(',');
             if (p == null || p.Length != 3) return;
-            Origem = p[0]; Destino = p[1]; Enum.TryParse(p[2], out Modo);
+            Aerodromo Livre(string t, string nome)
+            {
+                var c = t.Split(':');
+                return c.Length == 2 ? new Aerodromo { Nome = nome, Lat = double.Parse(c[0], CultureInfo.InvariantCulture), Lon = double.Parse(c[1], CultureInfo.InvariantCulture) } : null;
+            }
+            OrigemPonto = Livre(p[0], "PONTO A"); DestinoPonto = Livre(p[1], "PONTO B");
+            if (OrigemPonto == null) Origem = p[0];
+            if (DestinoPonto == null) Destino = p[1];
+            Enum.TryParse(p[2], out Modo);
         }
+
+        static Aerodromo Achar(string n) => Bases.Find(b => b.Nome == n) ?? Bases[0];
+        public static Aerodromo OrigemAd => OrigemPonto ?? Achar(Origem);
+        public static Aerodromo DestinoAd => DestinoPonto ?? Achar(Destino);
+
+        public static void Escolher(bool origem, string icao, double lat, double lon)
+        {
+            var ponto = icao != null ? null : new Aerodromo { Nome = origem ? "PONTO A" : "PONTO B", Lat = lat, Lon = lon };
+            if (origem) { OrigemPonto = ponto; if (icao != null) Origem = icao; }
+            else { DestinoPonto = ponto; if (icao != null) Destino = icao; }
+        }
+
+        public static string Descrever(Aerodromo a) => Bases.Contains(a) ? a.Nome + " · " + BaseDb.Find(a.Nome).nome : $"{a.Nome} · {a.Lat:0.00}°, {a.Lon:0.00}°";
 
         public static List<Aerodromo> Bases
         {
@@ -38,14 +61,14 @@ namespace FABSim.Game
         public static Plano Calcular()
         {
             if (Modo == Reabastecer.Tanque && !PodeTanque) Modo = Reabastecer.Pouso;
-            Aerodromo Achar(string n) => Bases.Find(b => b.Nome == n) ?? Bases[0];
-            return PlanoVoo.Calcular(Desempenho, Achar(Origem), Achar(Destino), Fracao, Modo, Bases);
+            return PlanoVoo.Calcular(Desempenho, OrigemAd, DestinoAd, Fracao, Modo, Bases);
         }
 
         public static void Mover(int campo, int d)
         {
             if (campo == 0 || campo == 1)
             {
+                if (campo == 0) OrigemPonto = null; else DestinoPonto = null;
                 int i = Bases.FindIndex(b => b.Nome == (campo == 0 ? Origem : Destino));
                 string novo = Bases[(i + d + Bases.Count) % Bases.Count].Nome;
                 if (campo == 0) Origem = novo; else Destino = novo;

@@ -683,6 +683,8 @@ public static class FabAutoTest
 
     static bool fotografado;
 
+    static int mapaPasso;
+
     static void TickLobby(double now)
     {
         var s = UnityEngine.Object.FindFirstObjectByType<Saguao>();
@@ -708,6 +710,13 @@ public static class FabAutoTest
             case 9: Step("s2_missao", () => s.Next()); break;
             case 10:
                 // No voo livre ainda ha a tela do plano de voo.
+                if (s != null && s.Tela == 3 && mapaPasso < 3)
+                {
+                    if (mapaPasso == 0 && dt > 4) { s.AbrirMapa(); mapaPasso = 1; phaseT = now; }
+                    else if (mapaPasso == 1 && dt > 6) { s.EscolherNoMapa(-12.5, -50.5); s.EscolherNoMapa(-22.5, -43.0); Tela("s3_mapa"); mapaPasso = 2; phaseT = now; }
+                    else if (mapaPasso == 2 && dt > 1.5) { s.FecharMapa(); mapaPasso = 3; phaseT = now; }
+                    break;
+                }
                 if (s != null && s.Tela == 3) { if (dt < 4) break; if (!planoFotografado) { Tela("s3_plano"); planoFotografado = true; phaseT = now - 2.5; break; } s.Next(); phaseT = now; break; }
                 var f = UnityEngine.Object.FindFirstObjectByType<FlightController>();
                 if (f != null && f.Ready)
