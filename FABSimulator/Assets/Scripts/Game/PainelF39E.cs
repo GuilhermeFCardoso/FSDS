@@ -11,7 +11,11 @@ namespace FABSim.Game
         static readonly Color Vermelho = new Color(1f, 0.12f, 0.08f), Ambar = new Color(1f, 0.7f, 0.1f);
         FlightState ultimo;
         readonly List<(Renderer r, Func<FlightState, bool> acesa)> luzes = new List<(Renderer, Func<FlightState, bool>)>();
+        readonly float[] teclaAteh = new float[15];
+        float alavanca;
         public readonly List<(Vector3 pos, string id)> Cliques = new List<(Vector3, string)>();
+
+        public void Apertar(int tecla) => teclaAteh[tecla] = Time.unscaledTime + 0.18f;
 
         static Func<Bounds, bool> Alvo(float x0, float y0, float z0, float x1, float y1, float z1) =>
             b => Perto(b.min, x0, y0, z0) && Perto(b.max, x1, y1, z1);
@@ -56,7 +60,7 @@ namespace FABSim.Game
             luzes.Add((r, acesa));
         }
 
-        bool Alerta(FlightState s) => s.Diag.StallWarn || s.Fuel < 0.1 * (ac.FuelMax + GameSession.ExtraFuel()) || s.Diag.Nz > ac.NzLimitHigh * 0.95;
+        bool Alerta(FlightState s) => s.Diag.StallWarn || (!s.Contact && s.Diag.Alpha > 0.92 * ac.AlphaMax) || s.Fuel < 0.1 * (ac.FuelMax + GameSession.ExtraFuel()) || s.Diag.Nz > ac.NzLimitHigh * 0.95;
 
         void PainelF39E()
         {
@@ -81,7 +85,8 @@ namespace FABSim.Game
 
             var barras = Ilhas("Object_21", Alvo(-.395f, .482f, 5.526f, -.386f, .509f, 5.539f), Alvo(-.390f, .453f, 5.513f, -.380f, .480f, 5.525f), Alvo(-.402f, .453f, 5.513f, -.392f, .480f, 5.525f));
             foreach (var b in barras) luzes.Add((b.GetComponent<Renderer>(), s => s.Gear > .95));
-            Slide(Ilhas("Object_81", Alvo(-.362f, .516f, 5.498f, -.355f, .543f, 5.525f), Alvo(-.360f, .479f, 5.514f, -.357f, .524f, 5.552f)), Down * .03f, s => (float)s.Gear);
+            Slide(Ilhas("Object_81", Alvo(-.362f, .516f, 5.498f, -.355f, .543f, 5.525f), Alvo(-.360f, .479f, 5.514f, -.357f, .524f, 5.552f)), Down * .03f,
+                _ => alavanca = Mathf.MoveTowards(alavanca, Comando != null && !Comando.GearDown ? 0 : 1, Time.deltaTime * 2.5f));
             var partida = Ilhas("Object_85", Alvo(-.427f, .453f, 5.492f, -.419f, .461f, 5.514f));
             if (partida.Count > 0) Attach(partida, new Vector3(-.423f, .457f, 5.513f)).Giro = () => Quaternion.Euler(Comando != null && Comando.EngineCut ? -25 : 25, 0, 0);
 
@@ -90,10 +95,17 @@ namespace FABSim.Game
             TelaQuad(new Vector3(.0656f, .915f, 5.2952f), .0432f, .062f, CockpitDisplays.Teclado, false, -.47f);
             Telas[Telas.Count - 1].Auxiliar = true;
 
-            float[] colunas = { -.080f, -.0536f, -.0272f, -.0012f, .0248f }, linhas = { .939f, .915f, .892f };
-            for (int i = 0; i < 15; i++) Cliques.Add((new Vector3(colunas[i % 5], linhas[i / 5], 5.283f + .0111f * (i / 5)), "K" + i));
+            float[] colunas = { -.0797f, -.0533f, -.0271f, -.0011f, .0251f }, linhas = { .9363f, .913f, .8895f }, fundo = { 5.2829f, 5.2939f, 5.3051f };
+            for (int i = 0; i < 15; i++)
+            {
+                float cx = colunas[i % 5], cy = linhas[i / 5], z = fundo[i / 5];
+                int tecla = i;
+                var cap = Ilhas("Object_12", Alvo(cx - .0076f, cy - .0079f, z, cx + .0076f, cy + .0079f, z + .0068f));
+                Slide(cap, Fwd * .0018f, _ => Time.unscaledTime < teclaAteh[tecla] ? 1 : 0);
+                Cliques.Add((new Vector3(cx, cy, z - .002f), "K" + i));
+            }
             Cliques.Add((new Vector3(-.423f, .457f, 5.495f), "START"));
-            Cliques.Add((new Vector3(-.358f, .515f, 5.5f), "TREM"));
+            Cliques.Add((new Vector3(-.3585f, .53f, 5.495f), "TREM"));
         }
     }
 }

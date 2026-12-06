@@ -9,7 +9,7 @@ namespace FABSim.Game
     // Telas da cabine: as paginas sao desenhadas num atlas por UI Toolkit e mapeadas nas telas do modelo.
     public sealed class CockpitDisplays
     {
-        public const int Pfd = 0, Nav = 1, Eng = 2, Sms = 3, Reserva = 4, Teclado = 5, Combustivel = 6;
+        public const int Pfd = 0, Nav = 1, Eng = 2, Sms = 3, Reserva = 4, Teclado = 5, Combustivel = 6, Voo = 7;
         const int AtlasW = 1800, AtlasH = 1300, Altura = 420;
         const float Intervalo = 1f / 20;
 
@@ -88,7 +88,7 @@ namespace FABSim.Game
         public void ProximaPagina(int i)
         {
             var t = telas[i];
-            if (t.Cicla) t.Pagina = t.Pagina == Eng ? Sms : t.Pagina == Sms ? Nav : Eng;
+            if (t.Cicla) t.Pagina = t.Pagina == Eng ? Sms : t.Pagina == Sms ? Voo : Eng;
         }
 
         public void Atualizar()
@@ -104,6 +104,7 @@ namespace FABSim.Game
                 else if (t.Pagina == Nav) DrawNav(t.R);
                 else if (t.Pagina == Eng) DrawEng(t.R);
                 else if (t.Pagina == Reserva) DrawReserva(t.R);
+                else if (t.Pagina == Voo) DrawVoo(t.R);
                 else if (t.Pagina == Teclado) DrawTeclado(t.R);
                 else if (t.Pagina == Combustivel) DrawCombustivel(t.R);
                 else DrawSms(t.R);
@@ -213,6 +214,30 @@ namespace FABSim.Game
             Line(c, c + new Vector2(Mathf.Sin(n), -Mathf.Cos(n)) * R * 0.8f, Ambar, 6);
             Txt(nome, c + new Vector2(0, -R * 0.42f), R * 0.2f, Color.white);
             Txt(valor, c + new Vector2(0, R * 0.46f), R * 0.26f, Verde);
+        }
+
+        void DrawVoo(Rect r)
+        {
+            var d = F.S.Diag;
+            float x = r.x + 16, xv = r.xMax - 16, y = r.y + 24;
+            Txt("DADOS DE VOO", new Vector2(r.center.x, y), 22, Ciano);
+            void Linha(string nome, string valor, Color c)
+            {
+                y += 36;
+                Txt(nome, new Vector2(x, y), 21, new Color(1, 1, 1, 0.65f), TextAnchor.MiddleLeft);
+                Txt(valor, new Vector2(xv, y), 24, c, TextAnchor.MiddleRight);
+            }
+            float rel = (float)(d.Wdir - d.Hdg) * Mathf.Deg2Rad;
+            float proa = -(float)d.Wkt * Mathf.Cos(rel), cruz = (float)d.Wkt * Mathf.Sin(rel);
+            Linha("MACH", $"{d.Mach:0.00}", Verde);
+            Linha("TAS", $"{d.Tas:0} kt", Color.white);
+            Linha("ALTITUDE", $"{F.S.Z * FlightModel.FT:0} ft", Color.white);
+            Linha("RADAR ALT", $"{d.Agl * FlightModel.FT:0} ft", d.Agl < 300 ? Ambar : Color.white);
+            Linha("VELOC. VERTICAL", $"{d.Vsi:0} ft/min", Color.white);
+            Linha("VENTO", $"{d.Wdir:000}° / {d.Wkt:0} kt", Color.white);
+            Linha("COMPONENTE", $"{(proa >= 0 ? "cauda" : "proa")} {Mathf.Abs(proa):0}  través {Mathf.Abs(cruz):0}", Color.white);
+            Linha("CARGA G", $"{d.Nz:0.0}", d.Nz > F.Ac.NzLimitHigh * 0.9 ? Vermelho : Color.white);
+            Linha("AoA", $"{d.Alpha * Mathf.Rad2Deg:0.0}°", d.StallWarn ? Vermelho : Color.white);
         }
 
         void DrawTeclado(Rect r)

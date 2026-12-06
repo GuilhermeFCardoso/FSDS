@@ -47,19 +47,20 @@ namespace FABSim.Game
             Vector3 Em(int lado, int linha) => painel + new Vector3(lado * (meia + 0.13f), 0.075f - linha * 0.05f, 0);
             void Botao(int lado, int linha, string nome, Func<string> estado, Action acao) => botoes.Add((Em(lado, linha), nome, estado, acao));
             void Pedir(FabInput.Cmd c) => F.Input.Pedir(c);
-            if (!F.Ac.GearFixed) Botao(-1, 0, "TREM", () => EstadoComando(FabInput.Cmd.Trem), () => Pedir(FabInput.Cmd.Trem));
-            Botao(-1, 1, "FLAPS", () => F.Ctl.FlapIdx.ToString(), () => F.Ctl.FlapIdx = (F.Ctl.FlapIdx + 1) % F.Ac.FlapNotches.Length);
-            Botao(-1, 2, "AEROFREIO", () => EstadoComando(FabInput.Cmd.Aerofreio), () => Pedir(FabInput.Cmd.Aerofreio));
-            Botao(-1, 3, "FREIO ESTAC.", () => EstadoComando(FabInput.Cmd.Estacionamento), () => Pedir(FabInput.Cmd.Estacionamento));
-            if (F.TemArmamento) Botao(1, 0, "MASTER ARM", () => F.MasterArm ? "ARMADO" : "SEGURO", () => Pedir(FabInput.Cmd.Armamento));
-            if (F.TemPiloto) Botao(1, 1, "PILOTO AUTO", () => EstadoComando(FabInput.Cmd.Piloto), () => Pedir(FabInput.Cmd.Piloto));
-            Botao(1, 2, "FAROL", () => EstadoComando(FabInput.Cmd.Farol), () => Pedir(FabInput.Cmd.Farol));
-            Botao(1, 3, "MOTOR", () => EstadoComando(FabInput.Cmd.Motor), () => Pedir(FabInput.Cmd.Motor));
+            bool painelProprio = rig.Cliques.Count > 0;
+            if (!painelProprio && !F.Ac.GearFixed) Botao(-1, 0, "TREM", () => EstadoComando(FabInput.Cmd.Trem), () => Pedir(FabInput.Cmd.Trem));
+            if (!painelProprio) Botao(-1, 1, "FLAPS", () => F.Ctl.FlapIdx.ToString(), () => F.Ctl.FlapIdx = (F.Ctl.FlapIdx + 1) % F.Ac.FlapNotches.Length);
+            if (!painelProprio) Botao(-1, 2, "AEROFREIO", () => EstadoComando(FabInput.Cmd.Aerofreio), () => Pedir(FabInput.Cmd.Aerofreio));
+            if (!painelProprio) Botao(-1, 3, "FREIO ESTAC.", () => EstadoComando(FabInput.Cmd.Estacionamento), () => Pedir(FabInput.Cmd.Estacionamento));
+            if (!painelProprio && F.TemArmamento) Botao(1, 0, "MASTER ARM", () => F.MasterArm ? "ARMADO" : "SEGURO", () => Pedir(FabInput.Cmd.Armamento));
+            if (!painelProprio && F.TemPiloto) Botao(1, 1, "PILOTO AUTO", () => EstadoComando(FabInput.Cmd.Piloto), () => Pedir(FabInput.Cmd.Piloto));
+            if (!painelProprio) Botao(1, 2, "FAROL", () => EstadoComando(FabInput.Cmd.Farol), () => Pedir(FabInput.Cmd.Farol));
+            if (!painelProprio) Botao(1, 3, "MOTOR", () => EstadoComando(FabInput.Cmd.Motor), () => Pedir(FabInput.Cmd.Motor));
             foreach (var (pos, id) in rig.Cliques)
             {
                 if (id == "START") botoes.Add((pos, "START", () => EstadoComando(FabInput.Cmd.Motor), () => Pedir(FabInput.Cmd.Motor)));
                 else if (id == "TREM") botoes.Add((pos, "IN / UT", () => EstadoComando(FabInput.Cmd.Trem), () => Pedir(FabInput.Cmd.Trem)));
-                else { int i = int.Parse(id.Substring(1)); botoes.Add((pos, Ufc.Rotulo(i), () => F.Ufc.Funcao(i), () => F.Ufc.Tecla(i))); }
+                else { int i = int.Parse(id.Substring(1)); botoes.Add((pos, Ufc.Rotulo(i), () => F.Ufc.Funcao(i), () => { F.Ufc.Tecla(i); rig.Apertar(i); })); }
             }
         }
 
@@ -80,7 +81,7 @@ namespace FABSim.Game
             {
                 if (!Proj(F.model.TransformPoint(b.local), out var p)) continue;
                 bool sobre = Vector2.Distance(p, m) < 16;
-                Ring(p, sobre ? 11 : 6, sobre ? AM : GD, sobre ? 2.4f : 1.4f);
+                if (F.Rig.Cliques.Count == 0) Ring(p, sobre ? 11 : 6, sobre ? AM : GD, sobre ? 2.4f : 1.4f);
                 if (!sobre) continue;
                 Txt($"{b.nome}: {b.estado()}", p + new Vector2(0, -24), 15, AM);
                 if (clique) { b.acao(); K.Audio.Click(); }

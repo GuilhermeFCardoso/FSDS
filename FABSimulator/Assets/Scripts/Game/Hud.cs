@@ -31,6 +31,7 @@ namespace FABSim.Game
         public MapaTatico Mapa => mapa;
         public CockpitDisplays Telas => telas;
         readonly List<(Vector2 p, Vector2 s, Color c)> blocos = new List<(Vector2, Vector2, Color)>();
+        readonly List<(Vector2 c, float r0, float r1, float a0, float a1, Color cor)> fatias = new List<(Vector2, float, float, float, float, Color)>();
         int menuIdx;
         readonly List<(string text, Action act)> menu = new List<(string, Action)>();
         bool debriefShown;
@@ -147,7 +148,7 @@ namespace FABSim.Game
             if (root == null) return;
             W = root.resolvedStyle.width; H = root.resolvedStyle.height;
             if (float.IsNaN(W) || W <= 0) return;
-            segs.Clear(); circs.Clear(); blocos.Clear(); labelUse = 0;
+            segs.Clear(); circs.Clear(); blocos.Clear(); fatias.Clear(); labelUse = 0;
             bool ready = F.Ready && K != null && K.Sess != null;
             loading.style.display = ready ? DisplayStyle.None : DisplayStyle.Flex;
             if (!ready) { loadingText.text = F.Status; painelPiloto.Atualizar(false); Hide(); return; }
@@ -164,12 +165,11 @@ namespace FABSim.Game
             else if (s.Crashed.Length == 0)
             {
                 // Com zoom nos instrumentos, as telas da cabine substituem o HUD sobreposto.
-                if (!F.Cockpit || F.Zoom < 0.35f)
+                if ((!F.Cockpit || F.Zoom < 0.35f) && !F.Input.MenuAberto)
                 {
                     DrawHudFlight();
                     DrawWeapons();
-                    DrawContacts();
-                    DrawTrafego();
+                    if (F.Input.Marcadores) { DrawContacts(); DrawTrafego(); }
                     DrawStatus();
                     DrawScope();
                     DrawNav();
@@ -197,6 +197,23 @@ namespace FABSim.Game
             {
                 p.fillColor = b.c; p.BeginPath();
                 p.MoveTo(b.p); p.LineTo(b.p + new Vector2(b.s.x, 0)); p.LineTo(b.p + b.s); p.LineTo(b.p + new Vector2(0, b.s.y));
+                p.ClosePath(); p.Fill();
+            }
+            foreach (var f in fatias)
+            {
+                p.fillColor = f.cor; p.BeginPath();
+                const int Passos = 14;
+                for (int i = 0; i <= Passos; i++)
+                {
+                    float a = Mathf.Lerp(f.a0, f.a1, i / (float)Passos);
+                    var q = f.c + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * f.r1;
+                    if (i == 0) p.MoveTo(q); else p.LineTo(q);
+                }
+                for (int i = Passos; i >= 0; i--)
+                {
+                    float a = Mathf.Lerp(f.a0, f.a1, i / (float)Passos);
+                    p.LineTo(f.c + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * f.r0);
+                }
                 p.ClosePath(); p.Fill();
             }
             foreach (var g in segs)
@@ -267,7 +284,10 @@ namespace FABSim.Game
 
             if (d.Agl < 500 && d.Vsi < -2000 && !s.Contact && !F.Ctl.GearDown) Txt("PULL UP", C + new Vector2(0, 80), 34, RD);
             if (s.Buf > 0.15) Txt("STALL", C + new Vector2(0, 120), 30, RD);
+            else if (AoaNoLimite(s)) Txt("AOA LIM", C + new Vector2(0, 120), 26, AM);
         }
+
+        bool AoaNoLimite(FlightState s) => F.Ac.AlphaMax > 0 && !s.Contact && s.Diag.Alpha > 0.92 * F.Ac.AlphaMax;
 
         void DrawTape(Vector2 c, float h, double value, double minor, double major, bool left, string title)
         {
@@ -581,6 +601,7 @@ namespace FABSim.Game
                 case FabInput.Cmd.Sonda: return F.ProbeOut ? "ESTENDIDA" : "RECOLHIDA";
                 case FabInput.Cmd.Farol: return F.LandingLight ? "LIGADO" : "DESLIGADO";
                 case FabInput.Cmd.Motor: return F.Ctl.EngineCut ? "CORTADO" : "LIGADO";
+                case FabInput.Cmd.Marcadores: return F.Input.Marcadores ? "LIGADOS" : "DESLIGADOS";
                 default: return "";
             }
         }
@@ -588,23 +609,32 @@ namespace FABSim.Game
         void DrawMenuComandos()
         {
             var itens = F.Input.MenuItens;
-            if (itens.Count == 0) return;
-            const float Largura = 430, Linha = 34;
-            var p = new Vector2(W - Largura - 24, H * 0.22f);
-            Painel(p, new Vector2(Largura, 56 + itens.Count * Linha + 34));
-            Txt("COMANDOS DA AERONAVE", p + new Vector2(16, 28), 17, Color.white, TextAnchor.MiddleLeft);
-            for (int i = 0; i < itens.Count; i++)
+            int n = itens.Count;
+            if (n == 0) return;
+            var c = new Vector2(W / 2, H / 2);
+            float r0 = Mathf.Min(W, H) * 0.14f, r1 = Mathf.Min(W, H) * 0.34f, rt = (r0 + r1) / 2;
+            float passo = 2 * Mathf.PI / n, folga = 0.02f;
+            blocos.Add((Vector2.zero, new Vector2(W, H), new Color(0, 0, 0, 0.35f)));
+            for (int i = 0; i < n; i++)
             {
                 bool sel = i == F.Input.MenuIdx;
-                var y = p.y + 56 + i * Linha + Linha / 2;
-                if (sel) blocos.Add((new Vector2(p.x + 6, y - Linha / 2 + 2), new Vector2(Largura - 12, Linha - 4), new Color(0.35f, 1f, 0.55f, 0.22f)));
-                Txt(FabInput.Nome(itens[i]), new Vector2(p.x + 16, y), 16, sel ? Color.white : new Color(1, 1, 1, 0.75f), TextAnchor.MiddleLeft);
-                Txt(EstadoComando(itens[i]), new Vector2(p.x + Largura - 16, y), 15, G, TextAnchor.MiddleRight);
+                float a = i * passo;
+                fatias.Add((c, r0, r1, a - passo / 2 + folga, a + passo / 2 - folga,
+                    sel ? new Color(0.35f, 1f, 0.55f, 0.55f) : new Color(0.02f, 0.05f, 0.07f, 0.78f)));
+                var m = c + new Vector2(Mathf.Sin(a), -Mathf.Cos(a)) * rt;
+                Txt(FabInput.Nome(itens[i]).Trim(), m + new Vector2(0, -9), n > 9 ? 14 : 16, sel ? Color.white : new Color(1, 1, 1, 0.8f));
+                Txt(EstadoComando(itens[i]), m + new Vector2(0, 11), 13, sel ? Color.white : G);
             }
-            var atual = itens[F.Input.MenuIdx];
-            bool ajusta = atual == FabInput.Cmd.Compensador || atual == FabInput.Cmd.PilotoRumo || atual == FabInput.Cmd.PilotoAlt || atual == FabInput.Cmd.PilotoVel;
-            string ajuda = ajusta ? "↑↓ escolhe   ← → ajusta" : "↑↓ escolhe   → aciona";
-            Txt(ajuda, new Vector2(p.x + 16, p.y + 56 + itens.Count * Linha + 16), 15, AM, TextAnchor.MiddleLeft);
+            Ring(c, r0 - 2, GD, 2);
+            int atualIdx = F.Input.MenuIdx;
+            if (atualIdx >= 0 && atualIdx < n)
+            {
+                var atual = itens[atualIdx];
+                bool ajusta = atual == FabInput.Cmd.Compensador || atual == FabInput.Cmd.PilotoRumo || atual == FabInput.Cmd.PilotoAlt || atual == FabInput.Cmd.PilotoVel;
+                Txt(FabInput.Nome(atual).Trim(), c + new Vector2(0, -10), 17, Color.white);
+                Txt(ajusta ? "← → ajusta" : "View aciona", c + new Vector2(0, 14), 14, AM);
+            }
+            else Txt("Analógico direito escolhe", c, 14, AM);
         }
 
         void DrawNav()
@@ -614,7 +644,7 @@ namespace FABSim.Game
             void Marca(double mLat, double mLon, Color c, string nomeMarca)
             {
                 double d = Rota.Dist(lat, lon, mLat, mLon);
-                if (!Proj(K.World(K.ToEnu(mLat * Mathf.Deg2Rad, mLon * Mathf.Deg2Rad, s.Z)), out var p)) return;
+                if (!F.Input.Marcadores || !Proj(K.World(K.ToEnu(mLat * Mathf.Deg2Rad, mLon * Mathf.Deg2Rad, s.Z)), out var p)) return;
                 float r = 9;
                 Line(p + new Vector2(0, -r), p + new Vector2(r, 0), c, 2); Line(p + new Vector2(r, 0), p + new Vector2(0, r), c, 2);
                 Line(p + new Vector2(0, r), p + new Vector2(-r, 0), c, 2); Line(p + new Vector2(-r, 0), p + new Vector2(0, -r), c, 2);

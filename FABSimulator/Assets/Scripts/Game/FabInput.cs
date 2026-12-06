@@ -18,11 +18,12 @@ namespace FABSim.Game
         public bool ToggleProbe, ToggleAp, ToggleLight, ToggleArm, Jettison, NextPage, LookZoomed, ToggleEngine;
         public double ZoomAxis;
         public int ApAlt, ApVel, ApRumo;
-        public bool ApModo, PotenciaManual, PilotoLigado, MapaAberto;
-        bool menuComPiloto;
+        public bool ApModo, PotenciaManual, PilotoLigado, MapaAberto, Marcadores = true;
+        bool menuComPiloto, selUsou;
+        double selHeld;
 
-        // Menu do View: so os comandos que o aviao tem. Armamento fica fora, em View + X e View + A.
-        public enum Cmd { Trem, Aerofreio, Estacionamento, Compensador, Piloto, PilotoRumo, PilotoAlt, PilotoVel, PilotoNav, Sonda, Farol, Motor, Tela, Armamento }
+        // Roda do View (toque): so os comandos que o aviao tem. Armamento fica fora, em View + X e View + A.
+        public enum Cmd { Trem, Aerofreio, Estacionamento, Compensador, Piloto, PilotoRumo, PilotoAlt, PilotoVel, PilotoNav, Sonda, Farol, Motor, Marcadores, Tela, Armamento }
         public readonly List<Cmd> MenuItens = new List<Cmd>();
         public bool MenuAberto, Bloqueado;
         public int MenuIdx;
@@ -32,7 +33,7 @@ namespace FABSim.Game
             Cmd.Trem => "Trem de pouso", Cmd.Aerofreio => "Aerofreio", Cmd.Estacionamento => "Freio de estacionamento",
             Cmd.Compensador => "Compensador", Cmd.Piloto => "Piloto automático", Cmd.PilotoRumo => "   A/P proa", Cmd.PilotoAlt => "   A/P altitude",
             Cmd.PilotoVel => "   A/P velocidade", Cmd.PilotoNav => "   A/P seguir rota", Cmd.Sonda => "Sonda de reabastecimento",
-            Cmd.Farol => "Farol", Cmd.Motor => "Motor", _ => "Página da tela",
+            Cmd.Farol => "Farol", Cmd.Motor => "Motor", Cmd.Marcadores => "Marcadores", _ => "Página da tela",
         };
 
         void MontarMenu(AircraftDef ac)
@@ -51,6 +52,7 @@ namespace FABSim.Game
             }
             MenuItens.Add(Cmd.Farol);
             MenuItens.Add(Cmd.Motor);
+            MenuItens.Add(Cmd.Marcadores);
             MenuItens.Add(Cmd.Tela);
         }
 
@@ -66,6 +68,7 @@ namespace FABSim.Game
                 case Cmd.Sonda: ToggleProbe = true; break;
                 case Cmd.Farol: ToggleLight = true; break;
                 case Cmd.Motor: ToggleEngine = true; break;
+                case Cmd.Marcadores: Marcadores = !Marcadores; break;
                 case Cmd.Tela: NextPage = true; break;
                 case Cmd.Armamento: ToggleArm = true; break;
             }
@@ -182,13 +185,42 @@ namespace FABSim.Game
             {
                 double px = Shape(-pad.leftStick.y.ReadValue()), rx = Shape(pad.leftStick.x.ReadValue());
                 if (px != 0 || rx != 0) { pitch = px; roll = rx; }
+                if (Bloqueado || MapaAberto) MenuAberto = false;
+                if (pad.selectButton.wasPressedThisFrame) { selHeld = 0; selUsou = false; }
+                if (pad.selectButton.isPressed) selHeld += dt;
+                if (pad.selectButton.isPressed && (pad.buttonWest.wasPressedThisFrame || pad.buttonSouth.wasPressedThisFrame)) selUsou = true;
                 double lx = Shape(pad.rightStick.x.ReadValue()), ly = Shape(pad.rightStick.y.ReadValue());
-                if (lx != 0) LookYaw = lx;
-                // Frente e tras aproximam; com View segurado o direcional olha para cima e para baixo.
-                if (ly != 0)
+                // Toque curto no View abre a roda de comandos; outro toque aciona o item escolhido com o analogico direito.
+                if (!MenuAberto && pad.selectButton.isPressed && Math.Abs(ly) > 0.3) selUsou = true;
+                if (pad.selectButton.wasReleasedThisFrame && !selUsou && selHeld < 0.35 && !Bloqueado && !MapaAberto)
                 {
-                    if (pad.selectButton.isPressed) LookPitch = ly;
-                    else ZoomAxis = ly;
+                    if (!MenuAberto) { MontarMenu(ac); MenuAberto = true; MenuIdx = -1; }
+                    else
+                    {
+                        if (MenuIdx >= 0 && MenuIdx < MenuItens.Count) Acionar(MenuItens[MenuIdx], c);
+                        MenuAberto = false;
+                    }
+                }
+                if (MenuAberto)
+                {
+                    if (MenuItens.Count == 0 || menuComPiloto != PilotoLigado) { MontarMenu(ac); MenuIdx = -1; }
+                    double sx = pad.rightStick.x.ReadValue(), sy = pad.rightStick.y.ReadValue();
+                    if (sx * sx + sy * sy > 0.36)
+                    {
+                        double ang = Math.Atan2(sx, sy);
+                        if (ang < 0) ang += 2 * Math.PI;
+                        MenuIdx = (int)Math.Round(ang / (2 * Math.PI / MenuItens.Count)) % MenuItens.Count;
+                    }
+                }
+                else
+                {
+                    if (lx != 0) LookYaw = lx;
+                    // Frente e tras aproximam; com View segurado o direcional olha para cima e para baixo.
+                    if (ly != 0)
+                    {
+                        if (pad.selectButton.isPressed) LookPitch = ly;
+                        else ZoomAxis = ly;
+                    }
                 }
                 padYaw = Ramp(padYaw, pad.rightShoulder.ReadValue() - pad.leftShoulder.ReadValue(), dt, 1, 2.5, 4);
                 yaw = Clamp(yaw + padYaw, -1, 1);
@@ -197,11 +229,10 @@ namespace FABSim.Game
                 if (padThr) thr = Math.Max(rt, hold ? holdVal : 0);
                 if (rt > 0.15 && !hold) PotenciaManual = true;
 
-                // View segurado abre o menu de comandos e serve de modificador (X arma, A alija).
+                // View segurado serve de modificador (X arma, A alija).
                 bool mod = pad.selectButton.isPressed;
-                MenuAberto = mod && !Bloqueado && !MapaAberto;
                 if (!pad.buttonSouth.isPressed) gatilhoLivre = true;
-                if (mod || Bloqueado || MapaAberto) gatilhoLivre = false;
+                if (mod || MenuAberto || Bloqueado || MapaAberto) gatilhoLivre = false;
                 double lt = Clamp((pad.leftTrigger.ReadValue() - 0.05) / 0.9, 0, 1);
                 aerofreio = Math.Max(aerofreio, lt);
                 if (air)
@@ -217,11 +248,7 @@ namespace FABSim.Game
                 }
                 if (MenuAberto)
                 {
-                    if (MenuItens.Count == 0 || menuComPiloto != PilotoLigado) MontarMenu(ac);
-                    if (MenuIdx >= MenuItens.Count) MenuIdx = 0;
-                    if (pad.dpad.down.wasPressedThisFrame) MenuIdx = (MenuIdx + 1) % MenuItens.Count;
-                    if (pad.dpad.up.wasPressedThisFrame) MenuIdx = (MenuIdx + MenuItens.Count - 1) % MenuItens.Count;
-                    var item = MenuItens[MenuIdx];
+                    var item = MenuIdx >= 0 && MenuIdx < MenuItens.Count ? MenuItens[MenuIdx] : (Cmd?)null;
                     bool menos = pad.dpad.left.isPressed, mais = pad.dpad.right.isPressed;
                     bool novoToque = pad.dpad.left.wasPressedThisFrame || pad.dpad.right.wasPressedThisFrame;
                     if (item == Cmd.Compensador) trimD = K(mais) - K(menos);
@@ -235,14 +262,13 @@ namespace FABSim.Game
                             else ApVel = passo;
                         }
                     }
-                    else if (pad.dpad.right.wasPressedThisFrame) Acionar(item, c);
                 }
                 if (mod)
                 {
                     if (pad.buttonWest.wasPressedThisFrame) ToggleArm = true;
                     if (pad.buttonSouth.wasPressedThisFrame) Jettison = true;
                 }
-                else
+                else if (!MenuAberto)
                 {
                     Flare |= pad.buttonWest.wasPressedThisFrame;
                     NextTarget |= pad.buttonNorth.wasPressedThisFrame;

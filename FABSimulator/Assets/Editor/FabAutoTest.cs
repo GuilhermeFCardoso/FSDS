@@ -279,11 +279,12 @@ public static class FabAutoTest
             case 4: if (dt > 1.5) { W($"LT solto: aerofreio {f.Ctl.Speedbrake:0.00} arma {k.Sess.Sel} municao {k.Sess.W.Gun}"); Pad(0, GamepadButton.South); Next(); } break;
             case 5: if (dt > 1) { W($"A segurado: atirando {k.Sess.Firing} municao {k.Sess.W.Gun} menu {inp.MenuAberto}"); Pad(0, GamepadButton.East); Next(); } break;
             case 6: if (dt > P) { W($"B no ar: atirando {k.Sess.Firing}"); Pad(0, GamepadButton.Select); Next(); } break;
-            case 7: if (dt > P) { W($"View: menu {inp.MenuAberto} itens {string.Join(",", inp.MenuItens)}"); Pad(0, GamepadButton.Select, GamepadButton.DpadRight); Next(); } break;
-            case 8: if (dt > P) { W($"View + direita: trem pedido {f.Ctl.GearDown}"); Pad(0, GamepadButton.Select); Next(); } break;
-            case 9: if (dt > P) { Pad(0, GamepadButton.Select, GamepadButton.DpadRight); Next(); } break;
-            case 10: if (dt > P) { W($"View + direita de novo: trem pedido {f.Ctl.GearDown}"); Pad(0); Next(); } break;
-            case 11:
+            case 7: if (dt > 0.1) { Pad(0); Next(); } break;
+            case 8: if (dt > P) { W($"View toque: roda {inp.MenuAberto} itens {string.Join(",", inp.MenuItens)} trem {f.Ctl.GearDown}"); InputSystem.QueueStateEvent(padTeste, new GamepadState { rightStick = new Vector2(0, 1) }); Next(); } break;
+            case 9: if (dt > P) { W($"analogico cima: indice {inp.MenuIdx} {(inp.MenuIdx >= 0 ? inp.MenuItens[inp.MenuIdx].ToString() : "-")}"); Pad(0, GamepadButton.Select); Next(); } break;
+            case 10: if (dt > 0.1) { Pad(0); Next(); } break;
+            case 11: if (dt > P) { W($"View de novo: roda {inp.MenuAberto} trem {f.Ctl.GearDown}"); f.Ctl.GearDown = false; Next(); phase = 12; } break;
+            case 12:
                 if (dt > 6)
                 {
                     f.PitchOverride = null; f.ThrottleOverride = null;
@@ -297,8 +298,9 @@ public static class FabAutoTest
                 }
                 break;
             case 14: if (dt > 5) { Pad(0, GamepadButton.Select); Next(); } break;
-            case 15: if (dt > 1) { Tela("n0_menu_ap"); Next(); } break;
-            case 16: if (dt > P) { Pad(0); Next(); } break;
+            case 15: if (dt > 0.1) { Pad(0); Next(); } break;
+            case 16: if (dt > 1) { Tela("n0_menu_ap"); Pad(0, GamepadButton.Select); phase = 13; phaseT = now; } break;
+            case 13: if (dt > 0.1) { Pad(0); phase = 17; phaseT = now; } break;
             case 17:
                 if (now - amostraAp > 10) { amostraAp = now; W($"A/P {dt:0} s: proa {s.Diag.Hdg:000} alt {s.Z * FlightModel.FT:0} vel {s.Diag.Ias:0} vs {s.Diag.Vsi:0}"); }
                 if (dt > 100)
@@ -560,10 +562,12 @@ public static class FabAutoTest
             case 2: if (dt > 0.5) { f.AlternarPiloto(); Teclas(1, 9, 13, 9); Next(); } break;
             case 3: if (dt > 1.5) { Painel("p2_digitando"); Teclas(Ufc.Enter, 6, 12, 6, 9, 9); Next(); } break;
             case 4: if (dt > 1.5) { Painel("p3_alt"); Teclas(Ufc.Enter); Next(); } break;
-            case 5: if (dt > 1.5) { W($"A/P proa {f.ApProa} alt {f.ApAltFt} kt {f.ApKt} ligado {f.AutoPilot}"); Painel("p4_ok"); f.Input.Pedir(FabInput.Cmd.Trem); Next(); } break;
-            case 6: if (dt > 7) { Painel("p5_trem", 40, 0.65f); Painel("p6_esq", 14, 0.48f, -0.4f); Painel("p7_gauges", 16, 0.79f, -0.0f); s.Fuel = 60; f.Ctl.EngineCut = true; Next(); } break;
-            case 7: if (dt > 2) { Painel("p8_alerta", 16, 0.79f, -0.0f); Painel("p9_esq", 14, 0.48f, -0.4f); Painel("p10_lampadas", 12, 0.78f, -0.27f); Next(); } break;
-            case 8: if (dt > 0.5) Finish(0, "painel ok"); break;
+            case 5: if (dt > 1.5) { W($"A/P proa {f.ApProa} alt {f.ApAltFt} kt {f.ApKt} ligado {f.AutoPilot}"); Painel("p4_ok"); f.Rig.Apertar(7); f.Rig.Apertar(1); Next(); } break;
+                        case 6: if (dt > 0.1) { Painel("p4b_tecla", 12, 0.915f, -0.03f); f.Input.Pedir(FabInput.Cmd.Trem); Next(); } break;
+            case 7: if (dt > 1.5) { Painel("p6_esq", 14, 0.48f, -0.4f); Painel("p5_geral", 40, 0.65f); Next(); } break;
+            case 8: if (dt > 0.3) { Teclas(9); Next(); } break;
+            case 9: if (dt > 0.6) { Teclas(9); Next(); } break;
+            case 10: if (dt > 1) { Painel("p11_voo", 20, 0.62f, 0.27f); Finish(0, "painel ok"); } break;
         }
     }
 

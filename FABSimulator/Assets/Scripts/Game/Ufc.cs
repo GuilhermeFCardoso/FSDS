@@ -14,7 +14,7 @@ namespace FABSim.Game
 
         static readonly string[] Rotulos = { "MEN", "COMI 1", "T 2", "LP 3", "DAT", "SHIFT", "COM2 4", "W 5", "OF 6", "IFF 0", "ENT", "CP 7", "L 8", "D 9", "CLR" };
         static readonly string[] Numeros = { null, "1", "2", "3", null, null, "4", "5", "6", "0", null, "7", "8", "9", null };
-        static readonly string[] Funcoes = { "Piloto automático", "A/P proa", "A/P seguir rota", "Farol", "Aerofreio", "—", "A/P altitude", "Armar / desarmar", "Sonda", "Próxima tela", "Confirmar", "A/P velocidade", "Trem de pouso", "Freio de estacionamento", "Limpar" };
+        static readonly string[] Funcoes = { "Piloto automático", "A/P proa", "A/P seguir rota", "Farol", "Aerofreio", "Flaps", "A/P altitude", "Armar / desarmar", "Sonda", "Próxima tela", "Confirmar", "A/P velocidade", "Trem de pouso", "Freio de estacionamento", "Limpar" };
         static readonly FabInput.Cmd?[] Comandos =
         {
             FabInput.Cmd.Piloto, null, FabInput.Cmd.PilotoNav, FabInput.Cmd.Farol, FabInput.Cmd.Aerofreio, null, null, FabInput.Cmd.Armamento,
@@ -54,6 +54,7 @@ namespace FABSim.Game
                     else Editando = Campo.Nenhum;
                     Avisar("");
                     return;
+                case 5: F.Ctl.FlapIdx = (F.Ctl.FlapIdx + 1) % F.Ac.FlapNotches.Length; return;
                 case 1: Editar(Campo.Proa); return;
                 case 6: Editar(Campo.Alt); return;
                 case 11: Editar(Campo.Vel); return;
