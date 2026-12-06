@@ -31,6 +31,8 @@ namespace FABSim.Game
         readonly List<Label> labels = new List<Label>();
         readonly RenderTexture rt;
         readonly VisualElement canvas;
+        readonly List<(Trafego.Voo v, Vector2 q)> civis = new List<(Trafego.Voo, Vector2)>();
+        readonly List<Vector2> rotulos = new List<Vector2>();
         int labelUse;
         float espera;
 
@@ -264,7 +266,7 @@ namespace FABSim.Game
             var s = F.S; var d = s.Diag; var sess = K.Sess;
             var c = new Vector2(r.center.x, r.y + r.height * 0.62f);
             float R = r.height * 0.5f;
-            const double alcance = 60000;
+            double alcance = K.Trafego != null ? 120000 : 60000;
             float hdg = (float)(d.Hdg * Mathf.Deg2Rad);
             Ring(c, R, new Color(1, 1, 1, 0.55f), 2); Ring(c, R / 2, new Color(1, 1, 1, 0.22f), 1.5f);
             for (int g = 0; g < 360; g += 30)
@@ -294,6 +296,28 @@ namespace FABSim.Game
                 if (a.Dying > 0) continue;
                 var q = Plot(a.Pos);
                 if ((q - c).sqrMagnitude < R * R && r.Contains(q)) Dot(q, 6, a.Team == Team.Red ? Vermelho : Ciano);
+            }
+            if (K.Trafego != null)
+            {
+                civis.Clear(); rotulos.Clear();
+                foreach (var v in K.Trafego.Voos)
+                {
+                    var q = Plot(v.Pos);
+                    if ((q - c).sqrMagnitude < R * R && r.Contains(q)) civis.Add((v, q));
+                }
+                civis.Sort((a, b) => (a.q - c).sqrMagnitude.CompareTo((b.q - c).sqrMagnitude));
+                for (int i = 0; i < civis.Count; i++)
+                {
+                    var (v, q) = civis[i];
+                    float a = (float)(v.Rumo * Mathf.Deg2Rad) - hdg;
+                    Vector2 Ponta(float ang, float t) => q + new Vector2(Mathf.Sin(a + ang), -Mathf.Cos(a + ang)) * t;
+                    Line(Ponta(0, 13), Ponta(2.5f, 10), Color.white, 3); Line(Ponta(0, 13), Ponta(-2.5f, 10), Color.white, 3); Line(Ponta(2.5f, 10), Ponta(-2.5f, 10), Color.white, 3);
+                    // So ganha rotulo quem nao cairia por cima de outro ja escrito.
+                    if (rotulos.Count >= 6 || rotulos.Exists(o => Mathf.Abs(o.x - q.x) < 100 && Mathf.Abs(o.y - q.y) < 22)) continue;
+                    rotulos.Add(q);
+                    Txt($"{v.Nome} {v.Pos.Z * 3.281 / 100:0}", q + new Vector2(0, 22), 15, Color.white);
+                }
+                Txt($"CIVIS {civis.Count}", new Vector2(r.x + 8, r.y + 56), 18, Color.white, TextAnchor.MiddleLeft);
             }
             if (K.Reab != null)
             {

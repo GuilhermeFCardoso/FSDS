@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace FABSim.Game
 {
-    public sealed class Saguao : MonoBehaviour
+    public sealed partial class Saguao : MonoBehaviour
     {
         public Transform turntable;
         public Camera cam;
@@ -16,10 +16,11 @@ namespace FABSim.Game
         static readonly string[] Ids = { "f39e", "a29", "kc390" };
         static readonly Color Azul = new Color(0.27f, 0.62f, 1f), Verde = new Color(0.35f, 1f, 0.55f), Amb = new Color(1f, 0.78f, 0.25f), Verm = new Color(1f, 0.32f, 0.26f), Fundo = new Color(0.02f, 0.05f, 0.08f, 0.86f);
 
-        public int Tela { get; private set; }
+        public int Tela { get; private set; } = Entrada;
         int acIdx, row, modelFor = -1;
-        VisualElement root, left, right;
+        VisualElement root, head, left, right;
         Label titulo, passo;
+        Vector3 mira;
         GameObject modelRoot;
         float modelLen = 15;
         string aviso;
@@ -33,7 +34,9 @@ namespace FABSim.Game
             root.style.left = 0; root.style.right = 0; root.style.top = 0; root.style.bottom = 0;
             root.pickingMode = PickingMode.Ignore;
 
-            var head = new VisualElement { pickingMode = PickingMode.Ignore };
+            CriarCamadaEntrada();
+
+            head = new VisualElement { pickingMode = PickingMode.Ignore };
             head.style.position = Position.Absolute; head.style.left = 40; head.style.top = 26;
             titulo = new Label("FAB SIMULATOR") { pickingMode = PickingMode.Ignore }; titulo.style.fontSize = 40; titulo.style.color = Color.white; titulo.style.unityFontStyleAndWeight = FontStyle.Bold;
             var sub = new Label("Defendendo a Soberania Nacional") { pickingMode = PickingMode.Ignore }; sub.style.fontSize = 17; sub.style.color = Azul;
@@ -79,6 +82,9 @@ namespace FABSim.Game
             r.style.paddingLeft = 12; r.style.paddingRight = 10; r.style.paddingTop = 7; r.style.paddingBottom = 7; r.style.marginBottom = 5;
             r.style.borderTopRightRadius = 5; r.style.borderBottomRightRadius = 5;
             r.RegisterCallback<ClickEvent>(_ => { row = index; click?.Invoke(); Build(); });
+            Animar(r);
+            r.RegisterCallback<PointerEnterEvent>(_ => r.style.translate = new Translate(6, 0));
+            r.RegisterCallback<PointerLeaveEvent>(_ => r.style.translate = new Translate(0, 0));
             parent.Add(r);
             return r;
         }
@@ -107,6 +113,7 @@ namespace FABSim.Game
         {
             left.Clear(); right.Clear();
             ShowModel();
+            if (MostrarEntrada()) return;
             if (Tela == 0) BuildAeronave();
             else if (Tela == 1) BuildArmamento();
             else if (Tela == 2) BuildMissao();
@@ -124,11 +131,12 @@ namespace FABSim.Game
             modelRoot.transform.SetParent(turntable, false);
             string key = Ids[acIdx] == "a29" ? "A29" : Ids[acIdx] == "kc390" ? "KC390" : "F39E";
             var fit = ModelFit.Spawn(key, modelRoot.transform);
-            if (fit != null) AircraftRig.Build(fit, key, (key == "A29" ? AircraftDb.A29() : key == "KC390" ? AircraftDb.KC390() : AircraftDb.F39E()).Prepare()).Apply(new FlightState(), 0);
-            modelLen = fit != null ? fit.Length : 15;
-            float minY = float.MaxValue;
-            foreach (var r in modelRoot.GetComponentsInChildren<Renderer>()) if (r.enabled) minY = Mathf.Min(minY, r.bounds.min.y);
-            if (minY < float.MaxValue) modelRoot.transform.position += Vector3.up * -minY;
+            var def = AircraftDb.Get(Ids[acIdx]).Prepare();
+            if (fit != null) AircraftRig.Build(fit, key, def).Apply(new FlightState(), 0);
+            // O enquadramento usa a diagonal, que e o que o aviao ocupa ao girar.
+            modelLen = fit != null ? Mathf.Sqrt(fit.Length * fit.Length + (float)(def.B * def.B)) * 0.87f : 15;
+            // Apoiado pelas rodas, como na pista: medir a malha erra, pois o F-39E traz geometria invisivel abaixo delas.
+            modelRoot.transform.localPosition = Vector3.up * (float)def.CgHeight;
         }
 
         void BuildAeronave()
@@ -157,7 +165,12 @@ namespace FABSim.Game
             Stat(right, "Armamento interno", l.Gun.Name);
             Stat(right, "Mira", l.Sight.Name);
             Lbl(right, "Dados do site da FAB.", 13, new Color(.55f, .62f, .7f));
+            Navegacao(right);
+            var folga = new VisualElement(); folga.style.flexGrow = 1; left.Add(folga);
+            Botao(left, "‹  MENU", Cinza, Back);
         }
+
+        public void Mostrar(int i) { Select(i); Build(); }
 
         void Select(int i)
         {
@@ -224,6 +237,7 @@ namespace FABSim.Game
             Stat(right, "Mira", l.Sight.Name);
             if (aviso != null) Lbl(right, aviso, 18, Verm, true);
             Lbl(right, "Limites por ponto são simplificações de jogo.", 13, new Color(.55f, .62f, .7f)).style.marginTop = 6;
+            Navegacao(right);
         }
 
         void CycleStation(PontoDef p, int d)
@@ -279,12 +293,23 @@ namespace FABSim.Game
 
         static bool Livre => GameSession.MissaoId == "voo-livre";
 
-        void Botao(VisualElement parent, string texto, Color fundo)
+        void Botao(VisualElement parent, string texto, Color fundo, Action acao = null)
         {
             var go = new Label(texto);
-            go.style.fontSize = 24; go.style.color = Color.black; go.style.backgroundColor = fundo; go.style.unityTextAlign = TextAnchor.MiddleCenter; go.style.height = 54; go.style.marginTop = 18; go.style.unityFontStyleAndWeight = FontStyle.Bold; go.style.flexShrink = 0;
-            go.RegisterCallback<ClickEvent>(_ => Next());
+            go.style.fontSize = 22; go.style.color = Color.black; go.style.backgroundColor = fundo; go.style.unityTextAlign = TextAnchor.MiddleCenter; go.style.height = 54; go.style.marginTop = 12; go.style.unityFontStyleAndWeight = FontStyle.Bold; go.style.flexShrink = 0;
+            go.style.letterSpacing = 3;
+            Arredondar(go, 27);
+            Animar(go);
+            go.RegisterCallback<PointerEnterEvent>(_ => go.style.scale = new Scale(new Vector3(1.04f, 1.04f, 1)));
+            go.RegisterCallback<PointerLeaveEvent>(_ => go.style.scale = new Scale(Vector3.one));
+            go.RegisterCallback<ClickEvent>(_ => (acao ?? Next)());
             parent.Add(go);
+        }
+
+        void Navegacao(VisualElement parent)
+        {
+            var espaco = new VisualElement(); espaco.style.flexGrow = 1; parent.Add(espaco);
+            Botao(parent, "AVANÇAR", Verde);
         }
 
         void BuildPlano()
@@ -318,6 +343,7 @@ namespace FABSim.Game
 
         public void Next()
         {
+            if (Tela < 0) { Confirmar(); return; }
             if (Tela == 1 && aviso != null) return;
             if (Tela == 3 && !plano.Viavel) return;
             if (Tela == 3 || (Tela == 2 && !Livre)) { titulo.text = "Carregando…"; SceneManager.LoadScene("Voo"); return; }
@@ -325,10 +351,17 @@ namespace FABSim.Game
             Build();
         }
 
-        public void Back() { if (Tela > 0) { Tela--; row = 0; Build(); } }
+        public void Back()
+        {
+            if (Tela == Entrada) return;
+            row = Tela == Contribuicao ? 1 : 0;
+            Tela = Tela <= 0 ? Entrada : Tela - 1;
+            Build();
+        }
 
         void Move(int d)
         {
+            if (Tela < 0) { Selecionar(row + d); return; }
             if (Tela == 0) Select((acIdx + d + Ids.Length) % Ids.Length);
             else if (Tela == 1)
             {
@@ -368,10 +401,14 @@ namespace FABSim.Game
             if (turntable != null) turntable.Rotate(0, 12 * Time.deltaTime, 0);
             if (cam != null)
             {
-                float dist = modelLen * 1.75f;
-                var target = Vector3.up * 1.2f;
-                cam.transform.position = Vector3.Lerp(cam.transform.position, target + new Vector3(0, modelLen * 0.28f, -dist), 1 - Mathf.Exp(-Time.deltaTime * 4));
-                cam.transform.rotation = Quaternion.LookRotation(target - cam.transform.position);
+                // Tudo proporcional ao comprimento: o chao e as aeronaves ficam na mesma altura da tela.
+                // Nas telas de entrada a camera mira a esquerda, deixando o aviao livre dos botoes.
+                float desvio = Tela == Entrada ? -0.31f : Tela == Contribuicao ? -0.44f : 0;
+                var alvo = new Vector3(modelLen * desvio, modelLen * 0.12f, 0);
+                float k = 1 - Mathf.Exp(-Time.deltaTime * 4);
+                mira = Vector3.Lerp(mira, alvo, k);
+                cam.transform.position = Vector3.Lerp(cam.transform.position, new Vector3(alvo.x, modelLen * 0.42f, -modelLen * 1.75f), k);
+                cam.transform.rotation = Quaternion.LookRotation(mira - cam.transform.position);
             }
             var pad = Gamepad.current; var kb = Keyboard.current;
             if (pad != null)

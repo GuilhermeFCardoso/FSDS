@@ -31,7 +31,7 @@ namespace FABSim.Game
         public bool Cockpit { get; private set; }
         public bool Paused { get; set; }
         public double Fps => smoothFps;
-        public double? PitchOverride, ThrottleOverride;
+        public double? PitchOverride, ThrottleOverride, OlharOverride;
         public bool ReverseOverride;
         public void SetCockpit(bool on) { Cockpit = on; ApplyPose(); Enquadrar(); }
         public bool ProbeOut { get; set; }
@@ -41,6 +41,7 @@ namespace FABSim.Game
         public bool TemArmamento => aircraftId != "kc390";
         public float Zoom { get; set; }
         public float CameraDist { get; set; } = 1;
+        public bool SemRetrovisor { get; set; }
         public AircraftRig Rig => rig;
         public FittedModel Fit => fit;
         public void Teleport(double lat, double lon, double z, double hdg, double v)
@@ -55,6 +56,7 @@ namespace FABSim.Game
         CesiumGlobeAnchor anchor;
         FittedModel fit;
         AircraftRig rig;
+        Retrovisor retrovisor;
         Combate combate;
         Light farol;
         double apAlt, apHdg, apInt;
@@ -91,6 +93,7 @@ namespace FABSim.Game
             if (vol != null) { vol.profile.TryGet(out skyEnv); vol.profile.TryGet(out skyFog); }
             Ac = (aircraftId == "a29" ? AircraftDb.A29() : aircraftId == "kc390" ? AircraftDb.KC390() : AircraftDb.F39E()).Prepare();
             if (fit != null) rig = AircraftRig.Build(fit, aircraftId == "a29" ? "A29" : aircraftId == "kc390" ? "KC390" : "F39E", Ac);
+            if (rig != null && rig.Espelhos.Count > 0) retrovisor = new Retrovisor(this, rig.Espelhos);
             string tokenPath = Path.Combine(Application.dataPath, "..", "cesium-ion-token.txt");
             string token = File.Exists(tokenPath) ? File.ReadAllText(tokenPath).Trim() : "";
             if (token.Length == 0) Status = "Token do Cesium não encontrado em cesium-ion-token.txt";
@@ -324,9 +327,14 @@ namespace FABSim.Game
         {
             if (!Ready || cam == null) return;
             UpdateSky();
+            rig?.Vista(Cockpit);
+            retrovisor?.Atualizar(Cockpit && Zoom < 0.6f && !SemRetrovisor);
+            // Nos cacas o assento e os consoles ficam a poucos centimetros do olho; no KC-390 um corte curto tapa a vista.
+            bool apertada = aircraftId != "kc390";
+            cam.nearClipPlane = Cockpit && apertada ? 0.03f : 0.3f;
             float dt = Time.unscaledDeltaTime;
             FlightModel.Euler(S.Q, out _, out double theta, out double psi);
-            lookYaw = Mathf.Lerp(lookYaw, (float)Input.LookYaw * 2.3f, 1 - Mathf.Exp(-dt * 8));
+            lookYaw = Mathf.Lerp(lookYaw, (float)(OlharOverride ?? Input.LookYaw) * 2.3f, 1 - Mathf.Exp(-dt * 8));
             lookPitch = Mathf.Lerp(lookPitch, (float)Input.LookPitch * 0.9f, 1 - Mathf.Exp(-dt * 8));
             if (Cockpit)
             {
@@ -343,7 +351,10 @@ namespace FABSim.Game
                 var olhar = Quaternion.Euler(-olharCima * 40, yawLivre * Mathf.Rad2Deg, 0);
                 var instrumentos = Quaternion.LookRotation(toPanel) * Quaternion.Euler(0, panYaw * Mathf.Rad2Deg, 0);
                 cam.fieldOfView = Mathf.Lerp(68, 38, Zoom);
-                cam.transform.position = model.TransformPoint(eye + toPanel * (0.3f * aoPainel));
+                // Ao olhar por cima do ombro o piloto tira a cabeca do encosto, para o lado e para a frente.
+                float giro = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.7f, 1.9f, Mathf.Abs(yawLivre))) * (apertada ? 1 : 0);
+                var pescoco = new Vector3(Mathf.Sign(yawLivre) * 0.17f, 0.05f, 0.15f) * giro;
+                cam.transform.position = model.TransformPoint(eye + toPanel * (0.3f * aoPainel) + pescoco);
                 cam.transform.rotation = model.rotation * Quaternion.Slerp(olhar, instrumentos, aoPainel);
                 return;
             }

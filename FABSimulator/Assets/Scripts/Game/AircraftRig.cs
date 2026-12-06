@@ -39,6 +39,10 @@ namespace FABSim.Game
         readonly Transform prefab;
         Transform scope;
         GameObject gearGraft;
+        Renderer vidroExterno;
+        public readonly List<Renderer> Espelhos = new List<Renderer>();
+        // A camada cromada do canopy so faz sentido por fora; por dentro vira uma cunha azul recortada.
+        public void Vista(bool cabine) { if (vidroExterno != null) vidroExterno.enabled = !cabine; }
         bool prefabBoxes;
 
         AircraftRig(FittedModel fit, AircraftDef ac) { root = fit.Root.transform; prefab = root.GetChild(0).GetChild(0); scope = root; this.ac = ac; }
@@ -82,6 +86,9 @@ namespace FABSim.Game
             Swing(Nodes("gear_rl", "wheel_lr"), new Vector3(0.5f, 1, 0.5f), Fwd, Down, side => Right * -side, s => Up(s) * 88);
             Swing(Nodes("gear_rr", "wheel_rr"), new Vector3(0.5f, 1, 0.5f), Fwd, Down, side => Right * -side, s => Up(s) * 88);
             Spin(Nodes("prop_1_slow"), Fwd, s => (float)s.N * 2400);
+            // Os espelhos sao ilhas do arco do canopy, medidas no espaco do aviao.
+            foreach (var lado in new[] { 1, -1 })
+                foreach (var t in Island("door_dside_f", lado, 0.13f, 0.45f, 1f, 1.25f, 2.05f, 2.4f, true)) Espelhos.Add(t.GetComponent<Renderer>());
             Tela(Nodes("dials"), CockpitDisplays.Reserva, false);
             TelaQuad(new Vector3(-0.184f, 0.741f, 2.38f), 0.143f, 0.155f, CockpitDisplays.Pfd, false);
             TelaQuad(new Vector3(0.002f, 0.782f, 2.38f), 0.096f, 0.086f, CockpitDisplays.Eng, false);
@@ -176,6 +183,9 @@ namespace FABSim.Game
                 Tela(g, direita ? CockpitDisplays.Eng : CockpitDisplays.Nav, direita);
             }
             Tela(Island("Object_16", 1, 5.49f, 5.57f, -0.09f, 0.08f, 0.03f, 0.24f), CockpitDisplays.Pfd, false);
+            var espelhos = Find("Object_17");
+            if (espelhos != null) Espelhos.Add(espelhos.GetComponent<Renderer>());
+            vidroExterno = Find("Object_13")?.GetComponent<Renderer>();
             GraftGear();
         }
 
@@ -281,7 +291,7 @@ namespace FABSim.Game
         }
 
         // Ilhas de malha totalmente dentro da caixa viram uma malha propria. mirrorX espelha a caixa em X.
-        List<Transform> Island(string node, int mirrorX, float x0, float x1, float y0, float y1, float z0, float z1)
+        List<Transform> Island(string node, int mirrorX, float x0, float x1, float y0, float y1, float z0, float z1, bool naRaiz = false)
         {
             var list = new List<Transform>();
             var mf = Find(node);
@@ -292,7 +302,7 @@ namespace FABSim.Game
             if (!owned.Contains(mf.sharedMesh)) { mf.sharedMesh = UnityEngine.Object.Instantiate(mf.sharedMesh); owned.Add(mf.sharedMesh); }
             var src = mf.sharedMesh;
             // Nos FBX a caixa vale no espaco do modelo; nos glTF, no espaco da malha.
-            var toBox = scope == root && prefabBoxes ? prefab.worldToLocalMatrix * mf.transform.localToWorldMatrix : Matrix4x4.identity;
+            var toBox = naRaiz ? root.worldToLocalMatrix * mf.transform.localToWorldMatrix : scope == root && prefabBoxes ? prefab.worldToLocalMatrix * mf.transform.localToWorldMatrix : Matrix4x4.identity;
             var inside = IslandsInside(src, box, toBox);
             var part = UnityEngine.Object.Instantiate(src);
             int moved = 0;

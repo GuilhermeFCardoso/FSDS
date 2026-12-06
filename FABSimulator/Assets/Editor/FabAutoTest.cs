@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
-// FAB_AUTOTEST: 1 = decolagem e combate, 2 = miras contra alvos no solo, 3 = saguao ate o voo, 4 = reabastecimento, 5 = cabine e mapa, 6 = rapto noturno, 7 = reverso e corte de motor, 8 = menu do A no D-pad, 9 = engasgos em voo
+// FAB_AUTOTEST: 1 = decolagem e combate, 2 = miras contra alvos no solo, 3 = saguao ate o voo, 4 = reabastecimento, 5 = cabine e mapa, 6 = rapto noturno, 7 = reverso e corte de motor, 8 = menu do A no D-pad, 9 = engasgos em voo, 10 = olhar em volta na cabine
 [InitializeOnLoad]
 public static class FabAutoTest
 {
@@ -49,6 +49,15 @@ public static class FabAutoTest
         cam.targetTexture = rt;
         for (int i = 0; i < 2; i++) cam.Render();
         cam.targetTexture = old;
+        Gravar(rt, name);
+        UnityEngine.Object.DestroyImmediate(rt);
+    }
+
+    static RenderTexture olho;
+
+    static void Gravar(RenderTexture rt, string name)
+    {
+        Directory.CreateDirectory(Path.GetFullPath("Logs/shots"));
         var prev = RenderTexture.active;
         RenderTexture.active = rt;
         var img = new Texture2D(1280, 720, TextureFormat.RGB24, false);
@@ -56,7 +65,6 @@ public static class FabAutoTest
         img.Apply();
         RenderTexture.active = prev;
         File.WriteAllBytes(Path.GetFullPath($"Logs/shots/{name}.png"), img.EncodeToPNG());
-        UnityEngine.Object.DestroyImmediate(rt);
         UnityEngine.Object.DestroyImmediate(img);
         W("foto " + name);
     }
@@ -101,7 +109,8 @@ public static class FabAutoTest
         if (f == null || !f.Ready) return;
         var k = f.GetComponent<Combate>();
         if (f.S.Crashed.Length > 0 && !k.Sess.Invuln) { W(State(f)); Tela("98_falha"); Finish(3, "queda: " + f.S.Crashed); return; }
-        if (Mode == "9") TickPerf(f, now);
+        if (Mode == "10") TickOlhar(f, now);
+        else if (Mode == "9") TickPerf(f, now);
         else if (Mode == "8") TickMenu(f, k, now);
         else if (Mode == "7") TickMotor(f, now);
         else if (Mode == "6") TickRapto(f, k, now);
@@ -130,6 +139,10 @@ public static class FabAutoTest
                 if (d > 500) { soltos++; pior = Mathf.Max(pior, d); }
             };
             f.ThrottleOverride = 1;
+            // FAB_PERF_CABINE=1 mede de dentro, com os retrovisores ligados; 2 desliga os retrovisores para comparar.
+            var cabine = Environment.GetEnvironmentVariable("FAB_PERF_CABINE");
+            if (cabine != null) f.SetCockpit(true);
+            if (cabine == "2") f.SemRetrovisor = true;
             // FAB_PERF_POS=lat,lon permite medir o trafego numa regiao com cobertura.
             var onde = Environment.GetEnvironmentVariable("FAB_PERF_POS")?.Split(',');
             double la = onde != null ? double.Parse(onde[0], System.Globalization.CultureInfo.InvariantCulture) / 57.29578 : s.Lat;
@@ -167,7 +180,9 @@ public static class FabAutoTest
             phase = 6; phaseT = now;
             return;
         }
-        if (phase == 6) { if (dt > 1.2) { Tela("p3_trafego"); phase = 7; phaseT = now; } return; }
+        if (phase == 6) { if (dt > 1.2) { Tela("p3_trafego"); f.SetCockpit(true); phase = 8; phaseT = now; } return; }
+        if (phase == 8) { if (dt > 1.5) { Tela("p4_cabine"); f.Zoom = 1; phase = 9; phaseT = now; } return; }
+        if (phase == 9) { if (dt > 2) { Tela("p5_nav"); phase = 7; phaseT = now; } return; }
         if (phase == 7) { if (dt > 1.5) Finish(0, "perf ok"); return; }
         if (dt < 60) return;
         var ord = quadros.ConvertAll(q => q.ms); ord.Sort();
@@ -179,6 +194,22 @@ public static class FabAutoTest
         W($"trocas de origem {quadros.FindAll(q => q.shift).Count} (media {Media(q => q.shift):0.0} ms) | atualizacoes do ceu {quadros.FindAll(q => q.sky).Count} (media {Media(q => q.sky):0.0} ms) | sem nenhum {Media(q => !q.sky && !q.shift):0.0} ms | {State(f)}");
         Tela("p1_voo");
         phase = 3; phaseT = now;
+    }
+
+    static readonly int[] Angulos = { 0, -45, -75, -100, -130, 45, 90, 130 };
+
+    static void TickOlhar(FlightController f, double now)
+    {
+        double dt = now - phaseT;
+        if (phase == 0) { f.SetCockpit(true); if (dt > 0) { phase = 1; phaseT = now + 8; f.OlharOverride = 0; } return; }
+        olho ??= new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
+        f.cam.targetTexture = olho;
+        f.cam.Render();
+        if (dt < 4) return;
+        Gravar(olho, $"o_{GameSession.AircraftId}_{Angulos[phase - 1]}");
+        if (phase == Angulos.Length) { Finish(0, "olhar ok"); return; }
+        f.OlharOverride = Angulos[phase] / 131.8;
+        phase++; phaseT = now;
     }
 
     static Gamepad padTeste;
@@ -339,6 +370,8 @@ public static class FabAutoTest
         }
     }
 
+    static bool fotografado;
+
     static void TickLobby(double now)
     {
         var s = UnityEngine.Object.FindFirstObjectByType<Saguao>();
@@ -346,15 +379,23 @@ public static class FabAutoTest
         void Step(string shot, Action next, double wait = 4)
         {
             if (dt < wait) return;
-            Tela(shot); next?.Invoke(); phase++; phaseT = now;
+            // A captura sai no fim do quadro: a acao so vem depois, para nao aparecer na foto.
+            if (!fotografado) { Tela(shot); fotografado = true; phaseT = now - wait + 0.5; return; }
+            fotografado = false; next?.Invoke(); phase++; phaseT = now;
         }
         switch (phase)
         {
-            case 0: Step("s0_aeronave", null, 8); break;
-            case 1: Step("s0_aeronave_b", () => s.Next(), 2); break;
-            case 2: Step("s1_armamento", () => s.Next()); break;
-            case 3: Step("s2_missao", () => s.Next()); break;
-            case 4:
+            case 0: Step("m0_menu", () => s.Selecionar(1), 8); break;
+            case 1: Step("m1_menu_contribua", () => s.Next(), 1.5); break;
+            case 2: Step("m2_contribua", () => s.Selecionar(14), 2); break;
+            case 3: Step("m3_contribua_rolado", () => { s.Back(); s.Selecionar(0); s.Next(); s.Mostrar(0); }, 1.5); break;
+            case 4: Step("v0_f39e", () => s.Mostrar(1), 4); break;
+            case 5: Step("v1_a29", () => s.Mostrar(2), 4); break;
+            case 6: Step("v2_kc390", () => s.Mostrar(Array.IndexOf(new[] { "f39e", "a29", "kc390" }, Environment.GetEnvironmentVariable("FAB_AC") ?? "f39e")), 4); break;
+            case 7: Step("s0_aeronave", () => s.Next(), 3); break;
+            case 8: Step("s1_armamento", () => s.Next()); break;
+            case 9: Step("s2_missao", () => s.Next()); break;
+            case 10:
                 // No voo livre ainda ha a tela do plano de voo.
                 if (s != null && s.Tela == 3) { if (dt < 4) break; if (!planoFotografado) { Tela("s3_plano"); planoFotografado = true; phaseT = now - 2.5; break; } s.Next(); phaseT = now; break; }
                 var f = UnityEngine.Object.FindFirstObjectByType<FlightController>();
@@ -365,8 +406,8 @@ public static class FabAutoTest
                     phase++; phaseT = now;
                 }
                 break;
-            case 5: if (dt > 3) { Tela("s3_voo"); phase++; phaseT = now; } break;
-            case 6: if (dt > 2) Finish(0, "saguão completo"); break;
+            case 11: if (dt > 3) { Tela("s3_voo"); phase++; phaseT = now; } break;
+            case 12: if (dt > 2) Finish(0, "saguão completo"); break;
         }
     }
 

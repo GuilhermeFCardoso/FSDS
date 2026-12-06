@@ -492,7 +492,8 @@ namespace FABSim.Game
         {
             var s = K.Sess;
             float R = 105;
-            double range = 40000;
+            // Sem combate o alcance abre para caber o trafego comercial.
+            double range = K.Trafego != null ? 100000 : 40000;
             var c = new Vector2(W - R - 24, H - R - 56);
             Dot(c, R, new Color(0.01f, 0.05f, 0.05f, 0.58f));
             Ring(c, R, GD, 1.4f); Ring(c, R * 0.5f, new Color(0.35f, 1, 0.55f, 0.22f), 1);
@@ -521,7 +522,20 @@ namespace FABSim.Game
                 Box(q, 3.5f, 3.5f, BL, 1.2f);
             }
             foreach (var m in s.Missiles) { if (m.Team == Team.Red) { var q = Plot(m.Pos); if (Inside(q)) Dot(q, 2.5f, AM); } }
-            if (K.Trafego != null) foreach (var v in K.Trafego.Voos) { var q = Plot(v.Pos); if (Inside(q)) Dot(q, 2f, Color.white); }
+            if (K.Trafego != null)
+            {
+                int civis = 0;
+                foreach (var v in K.Trafego.Voos)
+                {
+                    var q = Plot(v.Pos);
+                    if (!Inside(q)) continue;
+                    civis++;
+                    float a = (float)(v.Rumo * Mathf.Deg2Rad) - hdg;
+                    Vector2 Ponta(float ang, float r) => q + new Vector2(Mathf.Sin(a + ang), -Mathf.Cos(a + ang)) * r;
+                    Line(Ponta(0, 7), Ponta(2.5f, 5), Color.white, 1.6f); Line(Ponta(0, 7), Ponta(-2.5f, 5), Color.white, 1.6f); Line(Ponta(2.5f, 5), Ponta(-2.5f, 5), Color.white, 1.6f);
+                }
+                Txt(civis > 0 ? $"{civis} civis" : K.Trafego.Total > 0 ? "civis fora do alcance" : "sem sinal de civis", c + new Vector2(0, -R - 12), 13, Color.white);
+            }
             for (int i = Rota.Ativo; i < Rota.Pontos.Count; i++)
             {
                 var q = Plot(K.ToEnu(Rota.Pontos[i].Lat * Mathf.Deg2Rad, Rota.Pontos[i].Lon * Mathf.Deg2Rad, 0));
