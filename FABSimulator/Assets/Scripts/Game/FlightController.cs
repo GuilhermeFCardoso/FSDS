@@ -36,6 +36,7 @@ namespace FABSim.Game
         public void SetCockpit(bool on) { Cockpit = on; ApplyPose(); Enquadrar(); }
         public bool ProbeOut { get; set; }
         public bool AutoPilot { get; private set; }
+        public Ufc Ufc { get; private set; }
         public int ApAltFt { get; private set; }
         public int ApKt { get; private set; }
         public int ApProa { get; private set; }
@@ -96,6 +97,7 @@ namespace FABSim.Game
         void Awake()
         {
             aircraftId = GameSession.AircraftId;
+            Ufc = new Ufc(this);
             // O Cesium avisa a cada malha de fisica; capturar a pilha de cada aviso engasga o jogo.
             Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);
             combate = GetComponent<Combate>();
@@ -249,6 +251,20 @@ namespace FABSim.Game
                 if (!ApAcel) LigarAcelerador();
             }
             if (proa != 0) { ApProa = Proa(ApProa + proa); ApNav = false; }
+        }
+
+        public bool DefinirPiloto(int proa, int altFt, int kt)
+        {
+            if (!AutoPilot) { Aviso("Ligue o piloto automático (MEN) antes"); return false; }
+            bool civil = aircraftId == "kc390";
+            if (proa >= 0) { ApProa = Proa(proa); ApNav = false; }
+            if (altFt >= 0) ApAltFt = Mathf.Clamp(altFt, 500, civil ? 36000 : 52000);
+            if (kt >= 0)
+            {
+                ApKt = Mathf.Clamp(kt, civil ? 130 : 150, civil ? 350 : 700);
+                if (!ApAcel) LigarAcelerador();
+            }
+            return true;
         }
 
         public void AlternarNav()

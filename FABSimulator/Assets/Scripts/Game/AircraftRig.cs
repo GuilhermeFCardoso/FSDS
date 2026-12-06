@@ -8,7 +8,7 @@ namespace FABSim.Game
     // Os modelos nao trazem rig: cada peca movel ganha um pivo, a partir de um no do modelo
     // ou de uma ilha separada da malha. Caixas em coordenadas do arquivo; o Unity inverte o X ao importar.
     public sealed class TelaParte { public Renderer R; public Mesh Malha; public Vector2[] Uv; }
-    public sealed class TelaDef { public readonly List<TelaParte> Partes = new List<TelaParte>(); public float Aspect; public int Pagina; public bool Cicla; public Vector3 Centro; }
+    public sealed class TelaDef { public readonly List<TelaParte> Partes = new List<TelaParte>(); public float Aspect; public int Pagina; public bool Cicla, Auxiliar; public Vector3 Centro; }
 
     public sealed partial class AircraftRig
     {
@@ -31,7 +31,7 @@ namespace FABSim.Game
         {
             var c = Vector3.zero;
             int n = 0;
-            foreach (var t in Telas) if (Mathf.Abs(t.Centro.x - olho.x) < 0.6f) { c += t.Centro; n++; }
+            foreach (var t in Telas) if (!t.Auxiliar && Mathf.Abs(t.Centro.x - olho.x) < 0.6f) { c += t.Centro; n++; }
             return n > 0 ? c / n : olho + new Vector3(0, -0.45f, 0.8f);
         }
         readonly HashSet<Mesh> owned = new HashSet<Mesh>();
@@ -109,7 +109,7 @@ namespace FABSim.Game
                     {
                         var box = new Bounds();
                         box.SetMinMax(new Vector3(-c.x1, c.y0, c.z0), new Vector3(-c.x0, c.y1, c.z1));
-                        var dentro = IslandsInside(mesh, box, toBox);
+                        var dentro = IslandsWhere(mesh, toBox, b => box.Contains(b.min) && box.Contains(b.max));
                         if (Array.IndexOf(dentro, true) < 0) continue;
                         if (mesh == chave.Item1) mesh = UnityEngine.Object.Instantiate(mesh);
                         for (int sub = 0; sub < mesh.subMeshCount; sub++)
@@ -129,6 +129,8 @@ namespace FABSim.Game
 
         public void Apply(FlightState s, float dt)
         {
+            ultimo = s;
+            foreach (var (r, acesa) in luzes) if (r != null) r.enabled = acesa(s);
             foreach (var p in parts)
             {
                 if (p.Giro != null) { p.Pivot.localRotation = p.Giro(); continue; }
@@ -262,6 +264,7 @@ namespace FABSim.Game
             vidroExterno = Find("Object_13")?.GetComponent<Renderer>();
             Manche(Nodes("Object_83"), 0.12f, 9);
             Slide(Nodes("Object_84"), Vector3.forward * 0.09f, _ => Potencia - 0.5f);
+            PainelF39E();
             PontosF39E();
             GraftGear();
         }
@@ -319,21 +322,21 @@ namespace FABSim.Game
         }
 
         // Para paineis que sao so uma foto no modelo: um quad sobre a tela, voltado para o piloto.
-        void TelaQuad(Vector3 centro, float largura, float altura, int pagina, bool cicla)
+        void TelaQuad(Vector3 centro, float largura, float altura, int pagina, bool cicla, float inclinacao = 0)
         {
             var go = new GameObject("Tela");
             go.transform.SetParent(root, false);
             go.transform.localPosition = centro;
             var mesh = new Mesh { name = "Tela" };
             float hw = largura / 2, hh = altura / 2;
-            mesh.vertices = new[] { new Vector3(-hw, -hh), new Vector3(-hw, hh), new Vector3(hw, hh), new Vector3(hw, -hh) };
+            mesh.vertices = new[] { new Vector3(-hw, -hh, -hh * inclinacao), new Vector3(-hw, hh, hh * inclinacao), new Vector3(hw, hh, hh * inclinacao), new Vector3(hw, -hh, -hh * inclinacao) };
             mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
             mesh.RecalculateBounds();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = Resources.Load<Material>("FabTela");
             r.enabled = false;
-            var tela = new TelaDef { Aspect = largura / altura, Pagina = pagina, Cicla = cicla, Centro = centro };
+            var tela = new TelaDef { Aspect = largura / (altura * Mathf.Sqrt(1 + inclinacao * inclinacao)), Pagina = pagina, Cicla = cicla, Centro = centro };
             tela.Partes.Add(new TelaParte { R = r, Malha = mesh, Uv = new[] { new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0) } });
             Telas.Add(tela);
         }
@@ -368,7 +371,7 @@ namespace FABSim.Game
         }
 
         // Ilhas de malha totalmente dentro da caixa viram uma malha propria. mirrorX espelha a caixa em X.
-        List<Transform> Island(string node, int mirrorX, float x0, float x1, float y0, float y1, float z0, float z1, bool naRaiz = false)
+        List<Transform> Island(string node, int mirrorX, float x0, float x1, float y0, float y1, float z0, float z1, bool naRaiz = false, Func<Bounds, bool> escolha = null)
         {
             var list = new List<Transform>();
             var mf = Find(node);
@@ -380,7 +383,7 @@ namespace FABSim.Game
             var src = mf.sharedMesh;
             // Nos FBX a caixa vale no espaco do modelo; nos glTF, no espaco da malha.
             var toBox = naRaiz ? root.worldToLocalMatrix * mf.transform.localToWorldMatrix : scope == root && prefabBoxes ? prefab.worldToLocalMatrix * mf.transform.localToWorldMatrix : Matrix4x4.identity;
-            var inside = IslandsInside(src, box, toBox);
+            var inside = escolha != null ? IslandsWhere(src, root.worldToLocalMatrix * mf.transform.localToWorldMatrix, escolha) : IslandsWhere(src, toBox, b => box.Contains(b.min) && box.Contains(b.max));
             var part = UnityEngine.Object.Instantiate(src);
             int moved = 0;
             for (int sub = 0; sub < src.subMeshCount; sub++)
@@ -411,7 +414,7 @@ namespace FABSim.Game
             return list;
         }
 
-        static bool[] IslandsInside(Mesh mesh, Bounds box, Matrix4x4 toBox)
+        static bool[] IslandsWhere(Mesh mesh, Matrix4x4 toBox, Func<Bounds, bool> pick)
         {
             var v = mesh.vertices;
             var parent = new int[v.Length];
@@ -434,10 +437,21 @@ namespace FABSim.Game
                     parent[Root(rep[t[i + 2]])] = a;
                 }
             }
-            var outside = new HashSet<int>();
-            for (int i = 0; i < v.Length; i++) if (!box.Contains(toBox.MultiplyPoint3x4(v[i]))) outside.Add(Root(rep[i]));
+            var bounds = new Dictionary<int, Bounds>();
+            for (int i = 0; i < v.Length; i++)
+            {
+                var p = toBox.MultiplyPoint3x4(v[i]);
+                int r = Root(rep[i]);
+                if (bounds.TryGetValue(r, out var b)) { b.Encapsulate(p); bounds[r] = b; } else bounds[r] = new Bounds(p, Vector3.zero);
+            }
+            var verdict = new Dictionary<int, bool>();
             var result = new bool[v.Length];
-            for (int i = 0; i < v.Length; i++) result[i] = !outside.Contains(Root(rep[i]));
+            for (int i = 0; i < v.Length; i++)
+            {
+                int r = Root(rep[i]);
+                if (!verdict.TryGetValue(r, out bool ok)) verdict[r] = ok = pick(bounds[r]);
+                result[i] = ok;
+            }
             return result;
         }
 

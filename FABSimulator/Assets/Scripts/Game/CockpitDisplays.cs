@@ -9,8 +9,8 @@ namespace FABSim.Game
     // Telas da cabine: as paginas sao desenhadas num atlas por UI Toolkit e mapeadas nas telas do modelo.
     public sealed class CockpitDisplays
     {
-        public const int Pfd = 0, Nav = 1, Eng = 2, Sms = 3, Reserva = 4;
-        const int AtlasW = 1800, AtlasH = 900, Altura = 420;
+        public const int Pfd = 0, Nav = 1, Eng = 2, Sms = 3, Reserva = 4, Teclado = 5, Combustivel = 6;
+        const int AtlasW = 1800, AtlasH = 1300, Altura = 420;
         const float Intervalo = 1f / 20;
 
         struct Seg { public Vector2 A, B; public Color C; public float W; }
@@ -104,6 +104,8 @@ namespace FABSim.Game
                 else if (t.Pagina == Nav) DrawNav(t.R);
                 else if (t.Pagina == Eng) DrawEng(t.R);
                 else if (t.Pagina == Reserva) DrawReserva(t.R);
+                else if (t.Pagina == Teclado) DrawTeclado(t.R);
+                else if (t.Pagina == Combustivel) DrawCombustivel(t.R);
                 else DrawSms(t.R);
             }
             for (int i = labelUse; i < labels.Count; i++) labels[i].style.display = DisplayStyle.None;
@@ -211,6 +213,35 @@ namespace FABSim.Game
             Line(c, c + new Vector2(Mathf.Sin(n), -Mathf.Cos(n)) * R * 0.8f, Ambar, 6);
             Txt(nome, c + new Vector2(0, -R * 0.42f), R * 0.2f, Color.white);
             Txt(valor, c + new Vector2(0, R * 0.46f), R * 0.26f, Verde);
+        }
+
+        void DrawTeclado(Rect r)
+        {
+            var u = F.Ufc;
+            Bloco(r, new Color(0.02f, 0.09f, 0.07f));
+            var c = r.center;
+            float x = r.x + 20;
+            if (u.Editando == Ufc.Campo.Nenhum)
+            {
+                Txt(F.AutoPilot ? "A/P LIG" : "A/P DESL", new Vector2(c.x, r.y + 60), 40, F.AutoPilot ? Verde : Ambar);
+                Txt($"PRO {F.ApProa:000}", new Vector2(x, r.y + 150), 46, Verde, TextAnchor.MiddleLeft);
+                Txt($"ALT {F.ApAltFt}", new Vector2(x, r.y + 230), 46, Verde, TextAnchor.MiddleLeft);
+                Txt($"VEL {F.ApKt}", new Vector2(x, r.y + 310), 46, Verde, TextAnchor.MiddleLeft);
+            }
+            else
+            {
+                Txt(u.Editando == Ufc.Campo.Proa ? "PROA" : u.Editando == Ufc.Campo.Alt ? "ALT FT" : "VEL KT", new Vector2(c.x, r.y + 70), 44, Ciano);
+                Txt(u.Digitos.PadRight(u.Editando == Ufc.Campo.Alt ? 5 : 3, '_'), new Vector2(c.x, r.y + 200), 70, Verde);
+                Txt("ENT confirma", new Vector2(c.x, r.y + 320), 30, Color.white);
+            }
+            Txt(u.Mensagem, new Vector2(c.x, r.yMax - 36), 44, u.Mensagem == "OK" ? Verde : Vermelho);
+        }
+
+        void DrawCombustivel(Rect r)
+        {
+            float cap = (float)(F.Ac.FuelMax + GameSession.ExtraFuel());
+            Bloco(r, new Color(0.94f, 0.94f, 0.9f));
+            Txt($"{Mathf.RoundToInt(100 * (float)F.S.Fuel / cap)}", r.center, 230, Color.black);
         }
 
         void DrawReserva(Rect r)

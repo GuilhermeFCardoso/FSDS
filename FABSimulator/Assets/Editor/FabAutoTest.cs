@@ -110,7 +110,8 @@ public static class FabAutoTest
         if (f == null || !f.Ready) return;
         var k = f.GetComponent<Combate>();
         if (f.S.Crashed.Length > 0 && !k.Sess.Invuln) { W(State(f)); Tela("98_falha"); Finish(3, "queda: " + f.S.Crashed); return; }
-        if (Mode == "12") TickVelocidade(f, now);
+        if (Mode == "13") TickPainel(f, now);
+        else if (Mode == "12") TickVelocidade(f, now);
         else if (Mode == "10") TickOlhar(f, now);
         else if (Mode == "9") TickPerf(f, now);
         else if (Mode == "8") TickMenu(f, k, now);
@@ -534,6 +535,35 @@ public static class FabAutoTest
             case 6: if (dt > 5) { W("motor ligado: " + Motor()); f.Ctl.EngineCut = true; Next(); } break;
             case 7: if (dt > 8) { W("motor cortado: " + Motor()); f.Ctl.EngineCut = false; Next(); } break;
             case 8: if (dt > 8) { W("apos partida: " + Motor()); Finish(0, "motor ok"); } break;
+        }
+    }
+
+    static void TickPainel(FlightController f, double now)
+    {
+        double dt = now - phaseT;
+        var s = f.S;
+        void Next() { phase++; phaseT = now; }
+        void Teclas(params int[] t) { foreach (var i in t) f.Ufc.Tecla(i); }
+        void Painel(string nome, float fov = 24, float y = 0.8f, float x = 0)
+        {
+            var origem = f.model.TransformPoint(f.Fit.EyeLocal);
+            var alvo = f.model.TransformPoint(new Vector3(x, y, 5.6f));
+            f.cam.transform.SetPositionAndRotation(origem, Quaternion.LookRotation(alvo - origem, f.model.up));
+            f.cam.fieldOfView = fov;
+            Foto(f.cam, nome);
+        }
+        if (phase > 0) Level(f);
+        switch (phase)
+        {
+            case 0: f.Teleport(s.Lat, s.Lon, 3000, s.Diag.Hdg / 57.29578, 170); f.SetCockpit(true); f.Ctl.GearDown = false; f.ThrottleOverride = 0.6; Next(); break;
+            case 1: if (dt > 6) { W(State(f) + $" hdg {s.Diag.Hdg:0} roll {s.Diag.Roll:0.00}"); Painel("p1_painel"); Next(); } break;
+            case 2: if (dt > 0.5) { f.AlternarPiloto(); Teclas(1, 9, 13, 9); Next(); } break;
+            case 3: if (dt > 1.5) { Painel("p2_digitando"); Teclas(Ufc.Enter, 6, 12, 6, 9, 9); Next(); } break;
+            case 4: if (dt > 1.5) { Painel("p3_alt"); Teclas(Ufc.Enter); Next(); } break;
+            case 5: if (dt > 1.5) { W($"A/P proa {f.ApProa} alt {f.ApAltFt} kt {f.ApKt} ligado {f.AutoPilot}"); Painel("p4_ok"); f.Input.Pedir(FabInput.Cmd.Trem); Next(); } break;
+            case 6: if (dt > 7) { Painel("p5_trem", 40, 0.65f); Painel("p6_esq", 14, 0.48f, -0.4f); Painel("p7_gauges", 16, 0.79f, -0.0f); s.Fuel = 60; f.Ctl.EngineCut = true; Next(); } break;
+            case 7: if (dt > 2) { Painel("p8_alerta", 16, 0.79f, -0.0f); Painel("p9_esq", 14, 0.48f, -0.4f); Painel("p10_lampadas", 12, 0.78f, -0.27f); Next(); } break;
+            case 8: if (dt > 0.5) Finish(0, "painel ok"); break;
         }
     }
 

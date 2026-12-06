@@ -43,7 +43,7 @@ namespace FABSim.Game
             var olho = F.Fit.EyeLocal;
             var painel = rig.PainelPara(olho);
             float meia = 0.08f;
-            foreach (var t in rig.Telas) if (Mathf.Abs(t.Centro.x - olho.x) < 0.6f) meia = Mathf.Max(meia, Mathf.Abs(t.Centro.x - painel.x));
+            foreach (var t in rig.Telas) if (!t.Auxiliar && Mathf.Abs(t.Centro.x - olho.x) < 0.6f) meia = Mathf.Max(meia, Mathf.Abs(t.Centro.x - painel.x));
             Vector3 Em(int lado, int linha) => painel + new Vector3(lado * (meia + 0.13f), 0.075f - linha * 0.05f, 0);
             void Botao(int lado, int linha, string nome, Func<string> estado, Action acao) => botoes.Add((Em(lado, linha), nome, estado, acao));
             void Pedir(FabInput.Cmd c) => F.Input.Pedir(c);
@@ -55,6 +55,12 @@ namespace FABSim.Game
             if (F.TemPiloto) Botao(1, 1, "PILOTO AUTO", () => EstadoComando(FabInput.Cmd.Piloto), () => Pedir(FabInput.Cmd.Piloto));
             Botao(1, 2, "FAROL", () => EstadoComando(FabInput.Cmd.Farol), () => Pedir(FabInput.Cmd.Farol));
             Botao(1, 3, "MOTOR", () => EstadoComando(FabInput.Cmd.Motor), () => Pedir(FabInput.Cmd.Motor));
+            foreach (var (pos, id) in rig.Cliques)
+            {
+                if (id == "START") botoes.Add((pos, "START", () => EstadoComando(FabInput.Cmd.Motor), () => Pedir(FabInput.Cmd.Motor)));
+                else if (id == "TREM") botoes.Add((pos, "IN / UT", () => EstadoComando(FabInput.Cmd.Trem), () => Pedir(FabInput.Cmd.Trem)));
+                else { int i = int.Parse(id.Substring(1)); botoes.Add((pos, Ufc.Rotulo(i), () => F.Ufc.Funcao(i), () => F.Ufc.Tecla(i))); }
+            }
         }
 
         // Os pontos so aparecem enquanto o mouse esta em uso, para nao sujar a vista de quem joga no controle.
