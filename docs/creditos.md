@@ -90,6 +90,19 @@ Itens aprovados em 2026-11-02 (ainda não baixados). Atribuição exigida em cr�
 | Navio (fragata Tamandaré) | Tamandare Frigate | ammar_ssr (re-upload: a descrição diz "not mine") | CC BY 4.0 (não confiável: autoria original desconhecida; só uso pessoal, não distribuir nem comercializar). Versão em uso: helicóptero removido (obra derivada, 966 mil polígonos) | https://sketchfab.com/3d-models/8443b68bc2a847b0a5fcd039ba24ef7f |
 | Foto cabine KC-390 | KC-390 cockpit.png | Fernando Xavier | CC BY-SA 4.0 (obras derivadas também em BY-SA) | https://commons.wikimedia.org/wiki/File:KC-390_cockpit.png |
 
+## Modificações nos modelos (pintura, 2026-12-05)
+
+As licenças CC BY exigem indicar que a obra foi alterada. Pinturas e insígnias são aproximações de jogo. Os arquivos originais estão em `Desktop/FSDS_originais_modelos`, fora do repositório.
+
+| Modelo | Alteração |
+|---|---|
+| F-39E (ngkoret) | Cinza mais escuro; insígnias suecas trocadas pela estrela da FAB em baixa visibilidade. |
+| Ala do F-39E (bohmerang) | Camuflagem sueca trocada por cinza FAB; insígnias trocadas; números da deriva removidos. A versão alterada continua sob CC BY-NC-SA 4.0. |
+| A-29 (KOG_THORNS) | Textura azul-clara repintada com a camuflagem verde e cinza do próprio pacote; insígnias e inscrições da FAB. |
+| KC-390 (KOG_THORNS) | Cinza escuro; estrela da FAB nas asas e na fuselagem. |
+| P-8 (Muhamad Mirza Arrafi) | Branco trocado por cinza naval. |
+| Mirage III (Spark_Customs) e A-4X (pandoraskitten) | Camuflagem verde e marrom com ventre azul-claro, roundels e deriva argentinos (cores por vértice; a malha foi subdividida). |
+
 ## Tráfego aéreo em tempo real
 
 Posições ADS-B de [adsb.lol](https://adsb.lol) (dados sob ODbL 1.0), com [adsb.fi](https://adsb.fi) como reserva (uso pessoal e não comercial). O jogo consulta a região onde o avião está voando a cada 12 s.
