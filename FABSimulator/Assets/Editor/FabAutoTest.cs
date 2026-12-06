@@ -299,10 +299,10 @@ public static class FabAutoTest
                 break;
             case 14: if (dt > 5) { Pad(0, GamepadButton.Select); Next(); } break;
             case 15: if (dt > 0.1) { Pad(0); Next(); } break;
-            case 16: if (dt > 1) { Tela("n0_menu_ap"); Pad(0, GamepadButton.Select); phase = 13; phaseT = now; } break;
-            case 13: if (dt > 0.1) { Pad(0); phase = 17; phaseT = now; } break;
+            case 16: if (dt > 1) { Tela("n0_menu_ap"); Pad(0, GamepadButton.Select); phase = 99; phaseT = now; } break;
+            case 99: if (dt > 0.1) { Pad(0); phase = 17; phaseT = now; } break;
             case 17:
-                if (now - amostraAp > 10) { amostraAp = now; W($"A/P {dt:0} s: proa {s.Diag.Hdg:000} alt {s.Z * FlightModel.FT:0} vel {s.Diag.Ias:0} vs {s.Diag.Vsi:0}"); }
+                if (now - amostraAp > (dt < 25 ? 0.7 : 10)) { amostraAp = now; FlightModel.Euler(s.Q, out double ph, out double th, out _); W($"A/P {dt:0.0} s: ligado {f.AutoPilot} proa {s.Diag.Hdg:000} alt {s.Z * FlightModel.FT:0} vel {s.Diag.Ias:0} vs {s.Diag.Vsi:0} pitchCmd {f.Ctl.Pitch:0.00} rollCmd {f.Ctl.Roll:0.00} thr {f.Ctl.Throttle:0.00} theta {th * 57.3:0.0} phi {ph * 57.3:0} aoa {s.Diag.Alpha * 57.3:0.0} G {s.Diag.Nz:0.0}"); }
                 if (dt > 100)
                 {
                     W($"A/P no fim: ligado {f.AutoPilot} proa {s.Diag.Hdg:000} alt {s.Z * FlightModel.FT:0} ft vel {s.Diag.Ias:0} kt manete {f.Ctl.Throttle:0.00}");
