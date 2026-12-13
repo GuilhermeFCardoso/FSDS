@@ -79,7 +79,8 @@ namespace FABSim.Game
         AircraftRig rig;
         Retrovisor retrovisor;
         Combate combate;
-        Light farol;
+        Light farol, luzCabine;
+        List<GameObject> luzPainel;
         double apInt, apPot, apIas, apDv, apAlfa;
         Vector3 posAnterior;
         Vector2 ancoraNuvens;
@@ -318,7 +319,8 @@ namespace FABSim.Game
         {
             var go = new GameObject("Farol");
             go.transform.SetParent(model, false);
-            go.transform.localPosition = new Vector3(0, -0.4f, (float)Ac.B * 0.3f);
+            // A frente do nariz: atras disso o cone alcanca a propria cabine e estoura a imagem.
+            go.transform.localPosition = new Vector3(0, -0.4f, (fit != null ? fit.Nariz : (float)Ac.B * 0.6f) + 0.3f);
             go.transform.localRotation = Quaternion.Euler(4, 0, 0);
             var l = go.AddComponent<Light>();
             l.type = LightType.Spot;
@@ -326,8 +328,45 @@ namespace FABSim.Game
             l.spotAngle = 28;
             l.range = 1500;
             l.lightUnit = LightUnit.Lumen;
-            l.intensity = 900000;
+            l.intensity = 30000;
             return l;
+        }
+
+        // Painel e luz da cabine sao independentes: a luz pode ser desligada e o painel continua aceso.
+        void Iluminacao()
+        {
+            bool noite = Cockpit && Ambiente.Ativo != null && Ambiente.Ativo.LuzesAcesas;
+            if (noite && luzPainel == null && rig != null)
+                luzPainel = LuzPainel.Criar(model, rig.PainelPara(fit.EyeLocal), aircraftId == "kc390" ? 2.2f : 1);
+            if (luzPainel != null) foreach (var peca in luzPainel) peca.SetActive(noite);
+
+            bool acesa = noite && Input.LuzCabine;
+            if (luzCabine == null)
+            {
+                if (!acesa) return;
+                Vector3 olho = fit != null ? fit.EyeLocal : new Vector3(0, 0.84f, 3.0f);
+                Vector3 painel = rig != null ? rig.PainelPara(olho) : olho + new Vector3(0, -0.45f, 0.8f);
+                var go = new GameObject("LuzCabine");
+                go.transform.SetParent(model, false);
+                // Foco voltado para baixo: luz para todos os lados estoura a moldura clara do canopy.
+                // No KC-390 o foco fica abaixo e a frente do visor, para nao embacar o vidro.
+                bool cargueiro = aircraftId == "kc390";
+                Vector3 pos = cargueiro ? Vector3.Lerp(olho, painel, 0.65f) : Vector3.Lerp(olho, painel, 0.45f) + new Vector3(0, 0.15f, 0);
+                go.transform.localPosition = pos;
+                go.transform.localRotation = Quaternion.LookRotation(painel + new Vector3(0, -0.18f, 0) - pos);
+                luzCabine = go.AddComponent<Light>();
+                luzCabine.type = LightType.Spot;
+                var hd = go.AddComponent<HDAdditionalLightData>();
+                hd.affectsVolumetric = false;
+                luzCabine.spotAngle = cargueiro ? 140 : 110;
+                luzCabine.innerSpotAngle = 45;
+                luzCabine.range = 2.5f;
+                luzCabine.color = new Color(1f, 0.86f, 0.68f);
+                luzCabine.lightUnit = LightUnit.Lumen;
+                float alcance = Vector3.Distance(pos, painel) / 0.7f;
+                luzCabine.intensity = (aircraftId == "a29" ? 2 : 4) * alcance * alcance;
+            }
+            luzCabine.gameObject.SetActive(acesa);
         }
 
         void PilotoAutomatico()
@@ -475,6 +514,7 @@ namespace FABSim.Game
         {
             if (!Ready || cam == null) return;
             UpdateSky();
+            Iluminacao();
             rig?.Vista(Cockpit);
             retrovisor?.Atualizar(Cockpit && Zoom < 0.6f && !SemRetrovisor);
             // Nos cacas o assento e os consoles ficam a poucos centimetros do olho; no KC-390 um corte curto tapa a vista.

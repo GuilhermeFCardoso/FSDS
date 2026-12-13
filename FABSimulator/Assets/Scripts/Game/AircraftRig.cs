@@ -43,11 +43,20 @@ namespace FABSim.Game
         GameObject gearGraft;
         Renderer vidroExterno;
         public readonly List<Renderer> Espelhos = new List<Renderer>();
+        // Contorno do vidro do visor, no espaco do aviao.
+        public Vector3[] Visor;
+        readonly Vector3 olho;
+
+        // Vidro medido como tangentes a partir do olho, a uma distancia d a frente.
+        Vector3[] Janela(float d, float x0, float x1, float y0, float y1) => new[]
+        {
+            olho + new Vector3(x0, y0, 1) * d, olho + new Vector3(x1, y0, 1) * d, olho + new Vector3(x1, y1, 1) * d, olho + new Vector3(x0, y1, 1) * d,
+        };
         // A camada cromada do canopy so faz sentido por fora; por dentro vira uma cunha azul recortada.
         public void Vista(bool cabine) { if (vidroExterno != null) vidroExterno.enabled = !cabine; }
         bool prefabBoxes;
 
-        AircraftRig(FittedModel fit, AircraftDef ac) { root = fit.Root.transform; prefab = root.GetChild(0).GetChild(0); scope = root; this.ac = ac; }
+        AircraftRig(FittedModel fit, AircraftDef ac) { root = fit.Root.transform; prefab = root.GetChild(0).GetChild(0); scope = root; this.ac = ac; olho = fit.EyeLocal; }
 
         public static AircraftRig Build(FittedModel fit, string key, AircraftDef ac)
         {
@@ -160,6 +169,7 @@ namespace FABSim.Game
             Spin(Nodes("prop_1_slow"), Fwd, s => (float)s.N * 2400);
             Manche(Nodes("steeringwheel"), 0, 9);
             PontosA29();
+            Visor = Janela(0.62f, -0.065f, 0.095f, -0.085f, 0.08f);
             // Os espelhos sao ilhas do arco do canopy, medidas no espaco do aviao.
             foreach (var lado in new[] { 1, -1 })
                 foreach (var t in Island("door_dside_f", lado, 0.13f, 0.45f, 1f, 1.25f, 2.05f, 2.4f, true)) Espelhos.Add(t.GetComponent<Renderer>());
@@ -172,6 +182,7 @@ namespace FABSim.Game
         void KC390()
         {
             prefabBoxes = true;
+            Visor = Janela(0.5f, -0.13f, 0.09f, -0.12f, 0.055f);
             foreach (var sx in new[] { 1, -1 })
             {
                 string wing = sx > 0 ? "KC390.016" : "KC390.017";

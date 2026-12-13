@@ -205,7 +205,7 @@ public static class FabAutoTest
     {
         double dt = now - phaseT;
         void Next() { phase++; phaseT = now; }
-        if (phase == 0) { if (dt > (Ambiente.Ativo.LuzesAcesas ? 90 : 30)) { f.SetCockpit(true); Next(); } return; }
+        if (phase == 0) { if (dt > (Ambiente.Ativo.LuzesAcesas ? 90 : 30)) { f.SetCockpit(true); if (Ambiente.Ativo.LuzesAcesas) f.Input.Pedir(FABSim.Game.FabInput.Cmd.Farol); Next(); } return; }
         if (phase == 1) { if (dt > 3) { Tela("l0_cabine"); Next(); } return; }
         if (phase == 2)
         {
@@ -236,8 +236,12 @@ public static class FabAutoTest
         }
         Level(f);
         if (phase == 3) { if (dt > 11) { Tela("l6_final"); Next(); } return; }
-        if (phase == 4) { if (dt > 0.5) { f.SetCockpit(false); f.Input.HudVerde = false; Next(); } return; }
-        if (phase == 5) { if (dt > 2) { Tela("l7_sem_hud"); Next(); } return; }
+        if (phase == 4) { if (dt > 0.5) { f.Input.HudVerde = false; Next(); } return; }
+        if (phase == 5) { if (dt > 2) { Tela("l9_visor"); Next(); } return; }
+        if (phase == 6) { if (dt > 1) { f.Input.Pedir(FABSim.Game.FabInput.Cmd.LuzCabine); Next(); } return; }
+        if (phase == 7) { if (dt > 2) { Tela("l10_so_painel"); Next(); } return; }
+        if (phase == 8) { if (dt > 1) { f.SetCockpit(false); Next(); } return; }
+        if (phase == 9) { if (dt > 2) { Tela("l7_sem_hud"); Next(); } return; }
         if (dt > 1) Finish(0, "ambiente ok");
     }
 

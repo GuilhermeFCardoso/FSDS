@@ -10,7 +10,7 @@ namespace FABSim.Game
         public Vector3 EyeLocal;
         public Renderer Flame;
         public Vector3 Nozzle;
-        public float Length;
+        public float Length, Nariz;
     }
 
     public static class ModelFit
@@ -29,7 +29,7 @@ namespace FABSim.Game
         {
             ["F39E"] = new Def { Key = "F39E", Path = "Assets/Art/Models/F39E/saab_jas_39a_gripen_detailed_cockpit.glb", Euler = new Vector3(0, 90, 0), Scale = 1.06f, Center = new Vector3(0, 0, 0.8f), BottomY = -4.62f, Flame = "Object_7", Hide = "^Object_19$", EyeModel = new Vector3(-4.98f, 0.62f, 0) },
             ["F39E_ALA"] = new Def { Key = "F39E_ALA", Path = "Assets/Art/Models/F39E_ALA/saab_jas_39_gripen_bohmerang.glb", Euler = new Vector3(0, 90, 0), Length = 15.2f, Hide = "^Object_1[45]$" },
-            ["A29"] = new Def { Key = "A29", Path = "Assets/Art/Models/A29/source/A-29/A29SUPERTUCANO.fbx", Euler = new Vector3(0, 180, 0), Scale = 1.04f, BottomY = -1.2f, Glass = "^Glass$", EyeModel = new Vector3(0, 1.42f, -1.75f) },
+            ["A29"] = new Def { Key = "A29", Path = "Assets/Art/Models/A29/source/A-29/A29SUPERTUCANO.fbx", Euler = new Vector3(0, 180, 0), Scale = 1.04f, BottomY = -1.2f, Glass = "^Glass$", EyeModel = new Vector3(0, 1.49f, -1.75f) },
             ["KC390"] = new Def { Key = "KC390", Path = "Assets/Art/Models/KC390/source/Embraer KC-390/KC-390.fbx", Euler = new Vector3(0, 180, 0), Length = 35.2f, Hide = "^Text$", Glass = "^(Glass|hud)$", BottomY = -2.95f, EyeModel = new Vector3(-0.55f, 3.12f, -6.85f) },
             ["EUA_FA18"] = new Def { Key = "EUA_FA18", Path = "Assets/Art/Models/EUA_FA18/boeing_fa-18ef_super_hornet.glb", Euler = new Vector3(0, 90, 0), Length = 18.3f },
             ["EUA_F22"] = new Def { Key = "EUA_F22", Path = "Assets/Art/Models/EUA_F22/lockheed_martin_f-22_raptor.glb", Euler = new Vector3(0, -90, 0), Length = 18.9f },
@@ -105,7 +105,8 @@ namespace FABSim.Game
             float y = def.BottomY.HasValue ? def.BottomY.Value - measured.min.y : -c.y;
             pivot.localPosition = new Vector3(-c.x, y, -c.z);
 
-            var fit = new FittedModel { Root = root, Flame = flame, Length = Measure().size.z };
+            var caixa = Measure();
+            var fit = new FittedModel { Root = root, Flame = flame, Length = caixa.size.z, Nariz = caixa.max.z };
             if (def.EyeModel.HasValue) fit.EyeLocal = pivot.TransformPoint(def.EyeModel.Value);
             if (flame != null) { var fb = flame.bounds; fit.Nozzle = new Vector3(fb.center.x, fb.center.y, fb.max.z); flame.enabled = false; }
             root.transform.SetParent(parent, false);

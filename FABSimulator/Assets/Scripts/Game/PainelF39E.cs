@@ -64,6 +64,11 @@ namespace FABSim.Game
 
         void PainelF39E()
         {
+            Visor = new[]
+            {
+                new Vector3(-.125f, .968f, 5.508f), new Vector3(.125f, .968f, 5.508f), new Vector3(.148f, 1.015f, 5.475f), new Vector3(.148f, 1.11f, 5.403f),
+                new Vector3(.11f, 1.157f, 5.368f), new Vector3(-.11f, 1.157f, 5.368f), new Vector3(-.148f, 1.11f, 5.403f), new Vector3(-.148f, 1.015f, 5.475f),
+            };
             Ponteiro(Ilhas("Object_31", Alvo(-.267f, .750f, 5.595f, -.261f, .790f, 5.602f), Alvo(-.267f, .774f, 5.599f, -.262f, .779f, 5.600f)),
                 new Vector3(-.2643f, .7765f, 5.6f), s => AnguloVelocidade((float)s.Diag.Ias * 1.852f) - 180);
             Ponteiro(Ilhas("Object_25", Alvo(.262f, .750f, 5.594f, .266f, .788f, 5.601f), Alvo(.261f, .761f, 5.598f, .267f, .777f, 5.601f), Alvo(.261f, .773f, 5.598f, .267f, .779f, 5.602f)),

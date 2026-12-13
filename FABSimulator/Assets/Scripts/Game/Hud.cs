@@ -106,9 +106,9 @@ namespace FABSim.Game
         static void Pad(VisualElement v, float p) { v.style.paddingLeft = p; v.style.paddingRight = p; v.style.paddingTop = p; v.style.paddingBottom = p; }
         static void Corner(VisualElement v, float r) { v.style.borderTopLeftRadius = r; v.style.borderTopRightRadius = r; v.style.borderBottomLeftRadius = r; v.style.borderBottomRightRadius = r; }
 
-        void Line(Vector2 a, Vector2 b, Color c, float w = 1.6f) => segs.Add(new Seg { A = a, B = b, C = c, W = w });
-        void Ring(Vector2 p, float r, Color c, float w = 1.6f) => circs.Add(new Circ { P = p, R = r, C = c, W = w });
-        void Dot(Vector2 p, float r, Color c) => circs.Add(new Circ { P = p, R = r, C = c, Fill = true });
+        void Line(Vector2 a, Vector2 b, Color c, float w = 1.6f) { if (recorte == null || Cortar(ref a, ref b)) segs.Add(new Seg { A = a, B = b, C = c, W = w }); }
+        void Ring(Vector2 p, float r, Color c, float w = 1.6f) { if (recorte == null || NoVidro(p)) circs.Add(new Circ { P = p, R = r, C = c, W = w }); }
+        void Dot(Vector2 p, float r, Color c) { if (recorte == null || NoVidro(p)) circs.Add(new Circ { P = p, R = r, C = c, Fill = true }); }
         void Box(Vector2 p, float hw, float hh, Color c, float w = 1.6f)
         {
             var a = p + new Vector2(-hw, -hh); var b = p + new Vector2(hw, -hh); var d = p + new Vector2(hw, hh); var e = p + new Vector2(-hw, hh);
@@ -117,6 +117,7 @@ namespace FABSim.Game
 
         void Txt(string s, Vector2 p, float size, Color c, TextAnchor anchor = TextAnchor.MiddleCenter)
         {
+            if (recorte != null && !NoVidro(p)) return;
             if (labelUse >= labels.Count)
             {
                 var n = new Label { pickingMode = PickingMode.Ignore };
@@ -128,7 +129,7 @@ namespace FABSim.Game
             var l = labels[labelUse++];
             l.text = s;
             l.style.display = DisplayStyle.Flex;
-            l.style.fontSize = size; l.style.color = c; l.style.unityTextAlign = anchor;
+            l.style.fontSize = size * escalaTxt; l.style.color = c; l.style.unityTextAlign = anchor;
             l.style.left = anchor == TextAnchor.MiddleLeft ? p.x : anchor == TextAnchor.MiddleRight ? p.x - 520 : p.x - 260;
             l.style.top = p.y - 17;
         }
@@ -175,6 +176,7 @@ namespace FABSim.Game
                     DrawNav();
                     DrawIls();
                 }
+                if (F.Cockpit && !F.Input.HudVerde && !F.Input.MenuAberto) DrawVisor();
                 if (F.Cockpit && !F.Paused) DrawCabine();
             }
             F.Input.MapaAberto = mapa.Aberto;
@@ -236,9 +238,33 @@ namespace FABSim.Game
             var s = F.S; var d = s.Diag;
             var C = new Vector2(W / 2, H / 2);
             FlightModel.Euler(s.Q, out double phi, out double th, out double psi);
-            float hdg = (float)psi;
+            DrawEscada(s);
+            DrawVetor(s);
 
-            // Escada de arfagem conforme com o horizonte real
+            // Fitas
+            float tx = 300, ty = 170;
+            DrawTape(C + new Vector2(-tx, 0), ty, d.Ias, 10, 50, true, "IAS");
+            DrawTape(C + new Vector2(tx, 0), ty, s.Z * FlightModel.FT, 100, 500, false, "ALT");
+            DrawHeading(C + new Vector2(0, -ty - 60), d.Hdg);
+            Txt($"M {d.Mach:0.00}", C + new Vector2(-tx - 40, ty + 26), 17, G);
+            Txt($"G {d.Nz:0.0}", C + new Vector2(-tx - 40, ty + 48), 17, d.Nz > F.Ac.NzLimitHigh * 0.9 ? AM : G);
+            Txt($"AoA {d.Alpha * 57.3:0}", C + new Vector2(-tx - 40, ty + 70), 15, GD);
+            Txt($"GS {d.Gs * FlightModel.KT:0}", C + new Vector2(-tx - 40, ty + 92), 15, G);
+            Txt($"RA {d.Agl * FlightModel.FT:0}", C + new Vector2(tx + 40, ty + 26), 17, d.Agl < 300 ? AM : G);
+            Txt($"VS {d.Vsi:0}", C + new Vector2(tx + 40, ty + 48), 15, GD);
+            Txt($"{s.Throttle * 100:0}%{(s.Ab > 0.05 ? " A/B" : "")}", C + new Vector2(tx + 40, ty + 70), 15, s.Ab > 0.05 ? AM : GD);
+
+            if (d.Agl < 500 && d.Vsi < -2000 && !s.Contact && !F.Ctl.GearDown) Txt("PULL UP", C + new Vector2(0, 80), 34, RD);
+            if (s.Buf > 0.15) Txt("STALL", C + new Vector2(0, 120), 30, RD);
+            else if (AoaNoLimite(s)) Txt("AOA LIM", C + new Vector2(0, 120), 26, AM);
+        }
+
+        // Escada de arfagem conforme com o horizonte real.
+        void DrawEscada(FlightState s)
+        {
+            var C = new Vector2(W / 2, H / 2);
+            FlightModel.Euler(s.Q, out _, out _, out double psi);
+            float hdg = (float)psi;
             var hRight = new Vector3(Mathf.Cos(hdg), 0, -Mathf.Sin(hdg));
             for (int deg = -60; deg <= 60; deg += 5)
             {
@@ -260,31 +286,17 @@ namespace FABSim.Game
                     Txt(Math.Abs(deg).ToString(), r1 + new Vector2(20, 0), 14, col);
                 }
             }
+        }
 
-            // Vetor de velocidade (FPM)
+        // Vetor de velocidade (FPM) e eixo do aviao.
+        void DrawVetor(FlightState s)
+        {
             var v = new Vector3((float)s.V.Y, (float)-s.V.Z, (float)s.V.X);
             if (v.magnitude > 25 && ProjDir(v.normalized, out var fpm))
             {
                 Ring(fpm, 8, G); Line(fpm + new Vector2(-20, 0), fpm + new Vector2(-8, 0), G); Line(fpm + new Vector2(8, 0), fpm + new Vector2(20, 0), G); Line(fpm + new Vector2(0, -8), fpm + new Vector2(0, -16), G);
             }
             if (ProjDir(F.model.forward, out var bore)) { Line(bore + new Vector2(-14, 0), bore + new Vector2(-5, 0), G); Line(bore + new Vector2(5, 0), bore + new Vector2(14, 0), G); Line(bore + new Vector2(0, 5), bore + new Vector2(0, 10), G); }
-
-            // Fitas
-            float tx = 300, ty = 170;
-            DrawTape(C + new Vector2(-tx, 0), ty, d.Ias, 10, 50, true, "IAS");
-            DrawTape(C + new Vector2(tx, 0), ty, s.Z * FlightModel.FT, 100, 500, false, "ALT");
-            DrawHeading(C + new Vector2(0, -ty - 60), d.Hdg);
-            Txt($"M {d.Mach:0.00}", C + new Vector2(-tx - 40, ty + 26), 17, G);
-            Txt($"G {d.Nz:0.0}", C + new Vector2(-tx - 40, ty + 48), 17, d.Nz > F.Ac.NzLimitHigh * 0.9 ? AM : G);
-            Txt($"AoA {d.Alpha * 57.3:0}", C + new Vector2(-tx - 40, ty + 70), 15, GD);
-            Txt($"GS {d.Gs * FlightModel.KT:0}", C + new Vector2(-tx - 40, ty + 92), 15, G);
-            Txt($"RA {d.Agl * FlightModel.FT:0}", C + new Vector2(tx + 40, ty + 26), 17, d.Agl < 300 ? AM : G);
-            Txt($"VS {d.Vsi:0}", C + new Vector2(tx + 40, ty + 48), 15, GD);
-            Txt($"{s.Throttle * 100:0}%{(s.Ab > 0.05 ? " A/B" : "")}", C + new Vector2(tx + 40, ty + 70), 15, s.Ab > 0.05 ? AM : GD);
-
-            if (d.Agl < 500 && d.Vsi < -2000 && !s.Contact && !F.Ctl.GearDown) Txt("PULL UP", C + new Vector2(0, 80), 34, RD);
-            if (s.Buf > 0.15) Txt("STALL", C + new Vector2(0, 120), 30, RD);
-            else if (AoaNoLimite(s)) Txt("AOA LIM", C + new Vector2(0, 120), 26, AM);
         }
 
         bool AoaNoLimite(FlightState s) => F.Ac.AlphaMax > 0 && !s.Contact && s.Diag.Alpha > 0.92 * F.Ac.AlphaMax;
@@ -363,7 +375,11 @@ namespace FABSim.Game
                 Txt($"{WeaponName(k)} {Count(k)}", p, sel ? 20 : 17, sel ? G : GD);
             }
             Txt($"FLR {s.W.Flares}", new Vector2(W / 2 + s.Avail.Count * 50 + 62, y), 17, s.W.Flares > 0 ? GD : RD);
+            DrawMira(s, C, 1);
+        }
 
+        void DrawMira(CombatSession s, Vector2 C, float k)
+        {
             if (s.Tgt != null && s.Tgt.Valid)
             {
                 var tp = K.World(s.Tgt.Pos);
@@ -386,8 +402,7 @@ namespace FABSim.Game
                 {
                     if (Proj(tp, out var seek))
                     {
-                        float k = Mathf.Clamp01((float)s.LockT / 1.1f);
-                        var p = Vector2.Lerp(C, seek, k);
+                        var p = Vector2.Lerp(C, seek, Mathf.Clamp01((float)s.LockT / 1.1f));
                         Ring(p, s.LockOk ? 26 : 20, s.LockOk ? RD : G, s.LockOk ? 3 : 1.6f);
                         if (s.LockOk) Txt("DISPARE", p + new Vector2(0, 44), 22, RD);
                     }
@@ -396,26 +411,27 @@ namespace FABSim.Game
             if (s.Sel == WeaponKind.Gun && ProjDir(F.model.forward, out var gc)) Ring(gc, 44, GD, 1);
             if (s.Sel == WeaponKind.Aam && (s.Tgt == null || !s.Tgt.Valid)) { Ring(C, 62, GD, 1); Txt("SEM ALVO", C + new Vector2(0, 84), 15, GD); }
 
-            DrawSight(s);
+            DrawSight(s, C, k);
 
-            if (s.WarnMsl != null) Txt($"MÍSSIL {s.WarnD / 1000:0.0} km", C + new Vector2(0, -130), 36, Time.unscaledTime % 0.4f < 0.2f ? RD : AM);
+            if (s.WarnMsl != null) Txt($"MÍSSIL {s.WarnD / 1000:0.0} km", C + new Vector2(0, -130) * k, 36, Time.unscaledTime % 0.4f < 0.2f ? RD : AM);
         }
 
         void DrawOffscreen(Vector3 world, Vector2 C)
         {
             var local = F.cam.transform.InverseTransformPoint(world);
             var d = new Vector2(local.x, -local.y).normalized;
-            var p = C + d * Mathf.Min(W, H) * 0.42f;
+            var p = C + d * Mathf.Min(W, H) * (recorte == null ? 0.42f : 0.06f);
             Line(p, p - d * 24 + new Vector2(-d.y, d.x) * 10, AM, 2); Line(p, p - d * 24 - new Vector2(-d.y, d.x) * 10, AM, 2);
         }
 
-        void DrawSight(CombatSession s)
+        void DrawSight(CombatSession s, Vector2 C, float k)
         {
             var sol = s.Sol;
             if (sol == null) return;
-            var C = new Vector2(W / 2, H / 2);
             string mode = sol.Kind == WeaponKind.Rkt ? "CCIP FOG" : sol.Ccrp ? "CCRP" : "CCIP";
-            Txt(mode, C + new Vector2(-300, 215), 22, G);
+            var canto = C + (recorte == null ? new Vector2(-300, 215) : new Vector2(0, -130 * k));
+            var aviso = C + new Vector2(0, 150 * k);
+            Txt(mode, canto, 22, G);
             var v = new Vector3((float)F.S.V.Y, (float)-F.S.V.Z, (float)F.S.V.X);
             Vector2 fpm = C;
             if (v.magnitude > 1) ProjDir(v.normalized, out fpm);
@@ -429,20 +445,20 @@ namespace FABSim.Game
                 float cue = Mathf.Clamp((float)sol.Ttr * 16f, -40, 170);
                 Line(new Vector2(fpm.x - 30, fpm.y - cue), new Vector2(fpm.x + 30, fpm.y - cue), G, 3);
                 Txt($"{sol.Ttr:0} s", new Vector2(fpm.x + 62, fpm.y - cue), 18, G);
-                Txt($"{sol.Dist / 1000:0.0} km", C + new Vector2(-300, 240), 16, G);
-                if (s.Pickle) Txt("MANTENHA - LANÇAMENTO AUTOMÁTICO", C + new Vector2(0, 150), 20, AM);
-                else Txt("SEGURE O DISPARO", C + new Vector2(0, 150), 16, GD);
+                Txt($"{sol.Dist / 1000:0.0} km", canto + new Vector2(0, 25), 16, G);
+                if (s.Pickle) Txt("MANTENHA - LANÇAMENTO AUTOMÁTICO", aviso, 20, AM);
+                else Txt("SEGURE O DISPARO", aviso, 16, GD);
                 return;
             }
-            if (!sol.HasImpact) { Txt("FORA DE ENVELOPE", C + new Vector2(0, 150), 18, AM); return; }
-            if (!Proj(K.World(sol.Impact), out var imp)) { Txt("PIQUE PARA A MIRA", C + new Vector2(0, 150), 18, AM); return; }
+            if (!sol.HasImpact) { Txt("FORA DE ENVELOPE", aviso, 18, AM); return; }
+            if (!Proj(K.World(sol.Impact), out var imp)) { Txt("PIQUE PARA A MIRA", aviso, 18, AM); return; }
             Color col = sol.OnTarget ? RD : G;
             Line(fpm, imp, GD);
             if (sol.Kind == WeaponKind.Rkt)
             {
                 Ring(imp, 16, col, 2); Dot(imp, 2, col);
-                float k = Mathf.Clamp01((float)((sol.Range - CombatSession.RktMin) / (CombatSession.RktMax - CombatSession.RktMin)));
-                Line(imp + new Vector2(24, 16), imp + new Vector2(24, 16 - 32 * k), col, 3);
+                float alcance = Mathf.Clamp01((float)((sol.Range - CombatSession.RktMin) / (CombatSession.RktMax - CombatSession.RktMin)));
+                Line(imp + new Vector2(24, 16), imp + new Vector2(24, 16 - 32 * alcance), col, 3);
                 Txt(sol.TooClose ? "MUITO PERTO" : sol.InRange ? $"{sol.Range:0} m" : "LONGE", imp + new Vector2(0, 36), 15, sol.InRange ? G : AM);
             }
             else
@@ -603,6 +619,7 @@ namespace FABSim.Game
                 case FabInput.Cmd.Motor: return F.Ctl.EngineCut ? "CORTADO" : "LIGADO";
                 case FabInput.Cmd.Marcadores: return F.Input.Marcadores ? "LIGADOS" : "DESLIGADOS";
                 case FabInput.Cmd.Hud: return F.Input.HudVerde ? "LIGADO" : "DESLIGADO";
+                case FabInput.Cmd.LuzCabine: return F.Input.LuzCabine ? "LIGADA" : "DESLIGADA";
                 default: return "";
             }
         }

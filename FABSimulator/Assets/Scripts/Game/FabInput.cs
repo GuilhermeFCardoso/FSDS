@@ -18,12 +18,12 @@ namespace FABSim.Game
         public bool ToggleProbe, ToggleAp, ToggleLight, ToggleArm, Jettison, NextPage, LookZoomed, ToggleEngine;
         public double ZoomAxis;
         public int ApAlt, ApVel, ApRumo;
-        public bool ApModo, PotenciaManual, PilotoLigado, MapaAberto, Marcadores = true, HudVerde = true;
+        public bool ApModo, PotenciaManual, PilotoLigado, MapaAberto, Marcadores = true, HudVerde = true, LuzCabine = true;
         bool menuComPiloto, selUsou;
         double selHeld;
 
         // Roda do View (toque): so os comandos que o aviao tem. Armamento fica fora, em View + X e View + A.
-        public enum Cmd { Trem, Aerofreio, Estacionamento, Compensador, Piloto, PilotoRumo, PilotoAlt, PilotoVel, PilotoNav, Sonda, Farol, Motor, Marcadores, Hud, Tela, Armamento }
+        public enum Cmd { Trem, Aerofreio, Estacionamento, Compensador, Piloto, PilotoRumo, PilotoAlt, PilotoVel, PilotoNav, Sonda, Farol, Motor, Marcadores, Hud, Tela, Armamento, LuzCabine }
         public readonly List<Cmd> MenuItens = new List<Cmd>();
         public bool MenuAberto, Bloqueado;
         public int MenuIdx;
@@ -33,7 +33,7 @@ namespace FABSim.Game
             Cmd.Trem => "Trem de pouso", Cmd.Aerofreio => "Aerofreio", Cmd.Estacionamento => "Freio de estacionamento",
             Cmd.Compensador => "Compensador", Cmd.Piloto => "Piloto automático", Cmd.PilotoRumo => "   A/P proa", Cmd.PilotoAlt => "   A/P altitude",
             Cmd.PilotoVel => "   A/P velocidade", Cmd.PilotoNav => "   A/P seguir rota", Cmd.Sonda => "Sonda de reabastecimento",
-            Cmd.Farol => "Farol", Cmd.Motor => "Motor", Cmd.Marcadores => "Marcadores", Cmd.Hud => "HUD", _ => "Página da tela",
+            Cmd.Farol => "Farol", Cmd.Motor => "Motor", Cmd.Marcadores => "Marcadores", Cmd.Hud => "HUD", Cmd.LuzCabine => "Luz da cabine", _ => "Página da tela",
         };
 
         void MontarMenu(AircraftDef ac)
@@ -51,6 +51,7 @@ namespace FABSim.Game
                 MenuItens.Add(Cmd.Sonda);
             }
             MenuItens.Add(Cmd.Farol);
+            MenuItens.Add(Cmd.LuzCabine);
             MenuItens.Add(Cmd.Motor);
             MenuItens.Add(Cmd.Marcadores);
             MenuItens.Add(Cmd.Hud);
@@ -71,6 +72,7 @@ namespace FABSim.Game
                 case Cmd.Motor: ToggleEngine = true; break;
                 case Cmd.Marcadores: Marcadores = !Marcadores; break;
                 case Cmd.Hud: HudVerde = !HudVerde; break;
+                case Cmd.LuzCabine: LuzCabine = !LuzCabine; break;
                 case Cmd.Tela: NextPage = true; break;
                 case Cmd.Armamento: ToggleArm = true; break;
             }
@@ -145,6 +147,7 @@ namespace FABSim.Game
             ToggleMenu |= Ap(Acao.Pausa) || (kb != null && kb.escapeKey.wasPressedThisFrame);
             ToggleMap |= Ap(Acao.Mapa);
             if (Ap(Acao.Hud)) HudVerde = !HudVerde;
+            if (Ap(Acao.LuzCabine)) LuzCabine = !LuzCabine;
             Restart |= Ap(Acao.Reiniciar);
             if (Ap(Acao.Trem)) c.GearDown = !c.GearDown;
             if (Ap(Acao.Estacionamento)) c.Parking = !c.Parking;
