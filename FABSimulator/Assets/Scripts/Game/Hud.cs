@@ -165,7 +165,7 @@ namespace FABSim.Game
             else if (s.Crashed.Length == 0)
             {
                 // Com zoom nos instrumentos, as telas da cabine substituem o HUD sobreposto.
-                if ((!F.Cockpit || F.Zoom < 0.35f) && !F.Input.MenuAberto)
+                if ((!F.Cockpit || F.Zoom < 0.35f) && !F.Input.MenuAberto && F.Input.HudVerde)
                 {
                     DrawHudFlight();
                     DrawWeapons();
@@ -178,7 +178,7 @@ namespace FABSim.Game
                 if (F.Cockpit && !F.Paused) DrawCabine();
             }
             F.Input.MapaAberto = mapa.Aberto;
-            painelPiloto.Atualizar(F.AutoPilot && !mapa.Aberto && s.Crashed.Length == 0);
+            painelPiloto.Atualizar(F.AutoPilot && F.Input.HudVerde && !mapa.Aberto && s.Crashed.Length == 0);
             if (F.Input.MenuAberto) DrawMenuComandos();
             DrawRadio();
             UpdateOverlay();
@@ -602,6 +602,7 @@ namespace FABSim.Game
                 case FabInput.Cmd.Farol: return F.LandingLight ? "LIGADO" : "DESLIGADO";
                 case FabInput.Cmd.Motor: return F.Ctl.EngineCut ? "CORTADO" : "LIGADO";
                 case FabInput.Cmd.Marcadores: return F.Input.Marcadores ? "LIGADOS" : "DESLIGADOS";
+                case FabInput.Cmd.Hud: return F.Input.HudVerde ? "LIGADO" : "DESLIGADO";
                 default: return "";
             }
         }

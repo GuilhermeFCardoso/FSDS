@@ -10,8 +10,16 @@ namespace FABSim.Game
     public sealed class BuiltRunway
     {
         public RunwayData Data;
-        public double Lat0, Lon0, Hdg, Length, Width;
+        public double Lat0, Lon0, Hdg, Length, Width, Parada, MidH;
         public double[] Profile;
+        public Transform Raiz;
+
+        // Referencial da malha: x a direita do eixo, z ao longo da pista, origem no meio.
+        public Vector3 Ponto(double along, double cross, double acima = 0)
+        {
+            double dz = along - Length / 2;
+            return new Vector3((float)cross, (float)(HeightAt(along) - MidH - dz * dz / (2 * RunwayBuilder.RE) + acima), (float)dz);
+        }
 
         public void ToLocal(double latRad, double lonRad, out double along, out double cross)
         {
@@ -24,8 +32,7 @@ namespace FABSim.Game
         {
             ToLocal(latRad, lonRad, out double a, out double c);
             h = 0;
-            double margin = RunwayBuilder.Overrun;
-            if (a < -margin || a > Length + margin || Math.Abs(c) > Width / 2 + RunwayBuilder.Shoulder) return false;
+            if (a < -Parada || a > Length + Parada || Math.Abs(c) > Width / 2 + RunwayBuilder.Shoulder) return false;
             h = HeightAt(a);
             return true;
         }
@@ -47,6 +54,7 @@ namespace FABSim.Game
         static readonly Dictionary<char, string> Digits = new Dictionary<char, string>
         {
             ['0'] = "abcdef", ['1'] = "bc", ['2'] = "abged", ['3'] = "abgcd", ['4'] = "fgbc", ['5'] = "afgcd", ['6'] = "afgedc", ['7'] = "abc", ['8'] = "abcdefg", ['9'] = "abcdfg",
+            ['L'] = "fed", ['C'] = "afed", ['R'] = "abfeg",
         };
 
         public static async Task<BuiltRunway> Build(Cesium3DTileset terrain, CesiumGeoreference geo, RunwayData rw, double fallback)
@@ -54,7 +62,7 @@ namespace FABSim.Game
             double latA = rw.cabeceira_a.lat * D2R, lonA = rw.cabeceira_a.lon * D2R, latB = rw.cabeceira_b.lat * D2R, lonB = rw.cabeceira_b.lon * D2R;
             double n = (latB - latA) * RE, e = (lonB - lonA) * RE * Math.Cos(latA);
             double L = Math.Sqrt(n * n + e * e), hdg = Math.Atan2(e, n), W = rw.largura_m > 5 ? rw.largura_m : 45;
-            var r = new BuiltRunway { Data = rw, Lat0 = latA, Lon0 = lonA, Hdg = hdg, Length = L, Width = W };
+            var r = new BuiltRunway { Data = rw, Lat0 = latA, Lon0 = lonA, Hdg = hdg, Length = L, Width = W, Parada = Math.Max(Overrun, rw.parada_m) };
 
             double cl = Math.Cos(latA);
             var points = new double3[Stations * 3];
@@ -102,11 +110,12 @@ namespace FABSim.Game
             anchor.longitudeLatitudeHeight = new double3(midLon * R2D, midLat * R2D, midH);
             anchor.rotationEastUpNorth = Quaternion.Euler(0, (float)(hdg * R2D), 0);
             anchor.detectTransformChanges = false;
-            go.AddComponent<MeshFilter>().sharedMesh = BuildMesh(r, midH);
+            r.MidH = midH; r.Raiz = go.transform;
+            go.AddComponent<MeshFilter>().sharedMesh = BuildMesh(r);
             var mr = go.AddComponent<MeshRenderer>();
             var mat = new Material(Shader.Find("HDRP/Lit"));
             // Os pixels sao calculados fora da thread principal para a pista nao engasgar o voo.
-            var pixels = await Task.Run(() => Pixels(rw, L, W));
+            var pixels = await Task.Run(() => Pixels(rw, L, W, r.Parada));
             mat.SetTexture("_BaseColorMap", BuildTexture(pixels));
             mat.SetFloat("_Smoothness", 0.15f);
             mr.sharedMaterial = mat;
@@ -114,23 +123,22 @@ namespace FABSim.Game
             return r;
         }
 
-        static Mesh BuildMesh(BuiltRunway r, double midH)
+        static Mesh BuildMesh(BuiltRunway r)
         {
-            double L = r.Length, halfW = r.Width / 2 + Shoulder;
+            double L = r.Length, P = r.Parada, halfW = r.Width / 2 + Shoulder;
             int extra = 2, rows = Stations + extra * 2;
             var verts = new List<Vector3>();
             var uvs = new List<Vector2>();
             var tris = new List<int>();
             for (int i = 0; i < rows; i++)
             {
-                double a = i < extra ? -Overrun * (extra - i) / extra : i >= Stations + extra ? L + Overrun * (i - Stations - extra + 1) / extra : L * (i - extra) / (Stations - 1);
-                double dz = a - L / 2, h = r.HeightAt(a) - midH - dz * dz / (2 * RE);
-                float v = (float)(a / L);
-                float u0 = (float)(-Shoulder / r.Width), u1 = (float)(1 + Shoulder / r.Width);
-                verts.Add(new Vector3((float)-halfW, (float)h - 25f, (float)dz)); uvs.Add(new Vector2(u0, v));
-                verts.Add(new Vector3((float)-halfW, (float)h, (float)dz)); uvs.Add(new Vector2(u0, v));
-                verts.Add(new Vector3((float)halfW, (float)h, (float)dz)); uvs.Add(new Vector2(u1, v));
-                verts.Add(new Vector3((float)halfW, (float)h - 25f, (float)dz)); uvs.Add(new Vector2(u1, v));
+                double a = i < extra ? -P * (extra - i) / extra : i >= Stations + extra ? L + P * (i - Stations - extra + 1) / extra : L * (i - extra) / (Stations - 1);
+                float v = (float)((a + P) / (L + 2 * P));
+                Vector3 e = r.Ponto(a, -halfW), d = r.Ponto(a, halfW), fundo = Vector3.down * 25f;
+                verts.Add(e + fundo); uvs.Add(new Vector2(0, v));
+                verts.Add(e); uvs.Add(new Vector2(0, v));
+                verts.Add(d); uvs.Add(new Vector2(1, v));
+                verts.Add(d + fundo); uvs.Add(new Vector2(1, v));
                 if (i == 0) continue;
                 int p = (i - 1) * 4, q = i * 4;
                 for (int k = 0; k < 3; k++)
@@ -148,7 +156,7 @@ namespace FABSim.Game
             return mesh;
         }
 
-        const int TW = 192, TH = 4096;
+        const int TW = 256, TH = 4096;
 
         static Texture2D BuildTexture(Color32[] px)
         {
@@ -158,68 +166,121 @@ namespace FABSim.Game
             return tex;
         }
 
-        static Color32[] Pixels(RunwayData rw, double L, double W)
+        static Color32[] Pixels(RunwayData rw, double L, double W, double P)
         {
             var px = new Color32[TW * TH];
             var rnd = new System.Random(rw.ident.GetHashCode());
-            for (int i = 0; i < px.Length; i++)
+            bool concreto = rw.piso == "CONC";
+            double meia = W / 2 + Shoulder, comprimento = L + 2 * P;
+            double[] thr = { rw.thr_a_m, rw.thr_b_m };
+            for (int y = 0; y < TH; y++)
             {
-                byte g = (byte)(46 + rnd.Next(0, 12));
-                px[i] = new Color32(g, g, (byte)(g + 2), 255);
+                double a = (y + 0.5) / TH * comprimento - P;
+                for (int x = 0; x < TW; x++)
+                {
+                    double c = (x + 0.5) / TW * 2 * meia - meia, ac = Math.Abs(c), tom;
+                    bool parada = a < 0 || a > L;
+                    if (ac > W / 2) tom = 66;
+                    else if (parada) tom = 56;
+                    else tom = concreto ? 128 : 48;
+                    tom += rnd.Next(-5, 6);
+                    if (concreto && !parada && ac <= W / 2 && (a % 6 < comprimento / TH || (c + W) % 7.5 < 0.3)) tom -= 25;
+                    for (int end = 0; end < 2 && !parada; end++)
+                    {
+                        double toque = (end == 0 ? a : L - a) - thr[end];
+                        if (toque > 150 && toque < 750 && ac > 1.5 && ac < 8)
+                            tom *= 1 - 0.45 * Math.Sin((toque - 150) / 600 * Math.PI) * (1 - Math.Abs(ac - 4.5) / 4) * (0.6 + 0.4 * rnd.NextDouble());
+                    }
+                    var cor = new Color32((byte)tom, (byte)tom, (byte)(tom + 2), 255);
+                    if (parada && ac <= W / 2)
+                    {
+                        double fora = a < 0 ? -a : a - L;
+                        if (((fora - ac) % 30 + 30) % 30 < 4) cor = new Color32(196, 160, 40, 255);
+                    }
+                    px[y * TW + x] = cor;
+                }
             }
-            int PxU(double m) => (int)(m / W * TW);
-            int PxV(double m) => (int)(m / L * TH);
-            void Fill(double uA, double uB, double vA, double vB, Color32 c)
-            {
-                int x0 = Mathf.Clamp(PxU(uA + W / 2), 0, TW - 1), x1 = Mathf.Clamp(Mathf.Max(PxU(uB + W / 2), x0 + 1), 0, TW);
-                int y0 = Mathf.Clamp(PxV(vA), 0, TH - 1), y1 = Mathf.Clamp(Mathf.Max(PxV(vB), y0 + 1), 0, TH);
-                for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) px[y * TW + x] = c;
-            }
-            var white = new Color32(232, 232, 228, 255);
-            Fill(-W / 2 + 0.6, -W / 2 + 1.5, 0, L, white);
-            Fill(W / 2 - 1.5, W / 2 - 0.6, 0, L, white);
-            for (double a = 70; a + 30 < L - 70; a += 50) Fill(-0.6, 0.6, a, a + 30, white);
-            string[] ids = (rw.ident ?? "00/00").Split('/');
+
+            var marcas = new List<(double c0, double c1, double a0, double a1)>();
+            double escala = Math.Max(0.55, W / 45);
             for (int end = 0; end < 2; end++)
             {
-                void EndRect(double a0, double b0, double a1, double b1)
+                void Marca(double c0, double c1, double d0, double d1)
                 {
-                    if (end == 0) Fill(Math.Min(b0, b1), Math.Max(b0, b1), a0, a1, white);
-                    else Fill(Math.Min(-b0, -b1), Math.Max(-b0, -b1), L - a1, L - a0, white);
+                    if (end == 0) marcas.Add((c0, c1, thr[0] + d0, thr[0] + d1));
+                    else marcas.Add((-c1, -c0, L - thr[1] - d1, L - thr[1] - d0));
                 }
-                int stripes = W >= 45 ? 12 : W >= 30 ? 8 : 6;
-                double step = (W - 5) / (stripes - 1);
-                for (int i = 0; i < stripes; i++) { double b = -(W - 5) / 2 + i * step; EndRect(6, b - 0.9, 36, b + 0.9); }
-                string num = end < ids.Length ? ids[end] : "";
-                double dw = 4.5, dh = 12, dt = 1.4, total = num.Length * dw + (num.Length - 1) * 2;
-                for (int k = 0; k < num.Length; k++)
+                int listras = W >= 60 ? 16 : W >= 45 ? 12 : W >= 30 ? 8 : W >= 23 ? 6 : 4;
+                double passo = (W / 2 - 6.6) / (listras / 2 - 1);
+                for (int i = 0; i < listras / 2; i++)
                 {
-                    if (!Digits.TryGetValue(num[k], out string segs)) continue;
-                    double x0 = -total / 2 + k * (dw + 2);
+                    double c = 1.8 + i * passo;
+                    Marca(c, c + 1.8, 6, 36);
+                    Marca(-c - 1.8, -c, 6, 36);
+                }
+
+                void Caractere(char ch, double c, double d)
+                {
+                    if (!Digits.TryGetValue(ch, out string segs)) return;
+                    double dw = 3.5 * escala, dh = 9, dt = 1.0 * escala, th = 1.2;
                     foreach (char s in segs)
                     {
-                        double[] q;
-                        switch (s)
+                        var q = s == 'a' ? (0, dh - th, dw, dh) : s == 'b' ? (dw - dt, dh / 2, dw, dh) : s == 'c' ? (dw - dt, 0, dw, dh / 2)
+                            : s == 'd' ? (0, 0, dw, th) : s == 'e' ? (0, 0, dt, dh / 2) : s == 'f' ? (0, dh / 2, dt, dh) : (0, dh / 2 - th / 2, dw, dh / 2 + th / 2);
+                        Marca(c + q.Item1, c + q.Item3, d + q.Item2, d + q.Item4);
+                    }
+                    if (ch == 'R')
+                        for (int k = 0; k < 4; k++) Marca(c + dw * (0.25 + 0.19 * k), c + dw * (0.25 + 0.19 * k) + dt, d + dh / 2 - (k + 1) * dh / 8, d + dh / 2 - k * dh / 8);
+                }
+                string id = (end == 0 ? rw.cabeceira_a.ident : rw.cabeceira_b.ident) ?? "";
+                string numero = new string(Array.FindAll(id.ToCharArray(), char.IsDigit)).PadLeft(2, '0');
+                bool letra = id.Length > 0 && char.IsLetter(id[id.Length - 1]);
+                if (letra) Caractere(id[id.Length - 1], -1.75 * escala, 48);
+                for (int k = 0; k < 2; k++) Caractere(numero[k], (k == 0 ? -4.25 : 0.75) * escala, letra ? 66 : 48);
+
+                double util = L - thr[0] - thr[1];
+                double alvo = util >= 2400 ? 400 : util >= 1200 ? 300 : util >= 800 ? 250 : 150, bloco = util >= 2400 ? 45 : 30;
+                double dentro = 9 * escala, largo = 6 * escala;
+                Marca(dentro, dentro + largo, alvo, alvo + bloco);
+                Marca(-dentro - largo, -dentro, alvo, alvo + bloco);
+                if (util >= 1500)
+                    foreach (var (dist, n) in new[] { (150, 3), (300, 3), (450, 2), (600, 2), (750, 1), (900, 1) })
+                    {
+                        if (Math.Abs(dist - alvo) < 80 || dist > util / 2 - 100) continue;
+                        for (int k = 0; k < n; k++)
                         {
-                            case 'a': q = new[] { 0, dh - dt, dw, dh }; break;
-                            case 'b': q = new[] { dw - dt, dh / 2, dw, dh }; break;
-                            case 'c': q = new[] { dw - dt, 0, dw, dh / 2 }; break;
-                            case 'd': q = new[] { 0, 0, dw, dt }; break;
-                            case 'e': q = new[] { 0, 0, dt, dh / 2 }; break;
-                            case 'f': q = new[] { 0, dh / 2, dt, dh }; break;
-                            default: q = new[] { 0, dh / 2 - dt / 2, dw, dh / 2 + dt / 2 }; break;
+                            double c = dentro + k * 3.3 * escala;
+                            Marca(c, c + 1.8 * escala, dist, dist + 22.5);
+                            Marca(-c - 1.8 * escala, -c, dist, dist + 22.5);
                         }
-                        EndRect(46 + q[1], x0 + q[0], 46 + q[3], x0 + q[2]);
+                    }
+
+                if (thr[end] > 0)
+                {
+                    Marca(-W / 2, W / 2, -1.8, 0);
+                    for (double fim = -8; fim - 26 > -thr[end]; fim -= 40)
+                    {
+                        Marca(-0.45, 0.45, fim - 26, fim - 10);
+                        for (int k = 0; k < 5; k++) Marca(-(2.5 - k * 0.5), 2.5 - k * 0.5, fim - 10 + k * 2, fim - 8 + k * 2);
                     }
                 }
-                double aim = Math.Min(300, L * 0.25);
-                foreach (int sg in new[] { -1, 1 })
+            }
+            for (double a = thr[0] + 85; a + 30 < L - thr[1] - 85; a += 50) marcas.Add((-0.45, 0.45, a, a + 30));
+            marcas.Add((-W / 2 + 0.6, -W / 2 + 1.5, 0, L));
+            marcas.Add((W / 2 - 1.5, W / 2 - 0.6, 0, L));
+
+            void Pintar(double borda, Color32 cor)
+            {
+                foreach (var m in marcas)
                 {
-                    EndRect(aim, sg * W * 0.17, aim + 45, sg * (W * 0.17 + 4));
-                    EndRect(150, sg * 7, 172, sg * 9);
-                    if (L > 1200) EndRect(450, sg * 7, 472, sg * 9);
+                    int x0 = Mathf.Clamp((int)((m.c0 - borda + meia) / (2 * meia) * TW), 0, TW - 1), x1 = Mathf.Clamp(Math.Max((int)((m.c1 + borda + meia) / (2 * meia) * TW), x0 + 1), 0, TW);
+                    int y0 = Mathf.Clamp((int)((m.a0 - borda + P) / comprimento * TH), 0, TH - 1), y1 = Mathf.Clamp(Math.Max((int)((m.a1 + borda + P) / comprimento * TH), y0 + 1), 0, TH);
+                    for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) px[y * TW + x] = cor;
                 }
             }
+            // No concreto a tinta branca leva contorno preto para aparecer.
+            if (concreto) Pintar(0.45, new Color32(28, 28, 30, 255));
+            Pintar(0, new Color32(232, 232, 228, 255));
             return px;
         }
     }

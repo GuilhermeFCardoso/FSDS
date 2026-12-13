@@ -117,6 +117,7 @@ public static class FabAutoTest
         else if (Mode == "8") TickMenu(f, k, now);
         else if (Mode == "7") TickMotor(f, now);
         else if (Mode == "6") TickRapto(f, k, now);
+        else if (Mode == "14") TickAmbiente(f, now);
         else if (Mode == "4" || Mode == "5") TickCabine(f, k, now);
         else if (Mode == "2") TickSights(f, k, now); else TickCombat(f, k, now);
     }
@@ -197,6 +198,47 @@ public static class FabAutoTest
         W($"trocas de origem {quadros.FindAll(q => q.shift).Count} (media {Media(q => q.shift):0.0} ms) | atualizacoes do ceu {quadros.FindAll(q => q.sky).Count} (media {Media(q => q.sky):0.0} ms) | sem nenhum {Media(q => !q.sky && !q.shift):0.0} ms | {State(f)}");
         Tela("p1_voo");
         phase = 3; phaseT = now;
+    }
+
+    // FAB_AUTOTEST=14: fotos da pista e do horizonte; combine com FAB_HORA e FAB_CLIMA.
+    static void TickAmbiente(FlightController f, double now)
+    {
+        double dt = now - phaseT;
+        void Next() { phase++; phaseT = now; }
+        if (phase == 0) { if (dt > (Ambiente.Ativo.LuzesAcesas ? 90 : 30)) { f.SetCockpit(true); Next(); } return; }
+        if (phase == 1) { if (dt > 3) { Tela("l0_cabine"); Next(); } return; }
+        if (phase == 2)
+        {
+            if (dt < 1) return;
+            var go = new GameObject("CamTeste").AddComponent<Camera>();
+            go.CopyFrom(f.cam);
+            go.gameObject.AddComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>();
+            go.fieldOfView = 55;
+            Vector3 p = f.model.position, frente = Vector3.ProjectOnPlane(f.model.forward, Vector3.up).normalized, lado = Vector3.Cross(Vector3.up, frente);
+            void Vista(string nome, Vector3 pos, Vector3 alvo) { go.transform.position = pos; go.transform.LookAt(alvo, frente); Foto(go, nome); }
+            Vista("l1_final", p - frente * 900 + Vector3.up * 90, p + frente * 500);
+            Vista("l2_pista", p - frente * 350 + Vector3.up * 130, p + frente * 200);
+            Vista("l3_alto", p + frente * 1200 + Vector3.up * 2200, p + frente * 1300);
+            Vista("l4_lado", p + lado * 300 + Vector3.up * 60, p + frente * 500);
+            Vista("l8_cabeceira", p + frente * 60 + Vector3.up * 420, p + frente * 60);
+            for (int i = 0; i < 4; i++) { go.transform.position = p + Vector3.up * 2500; go.transform.rotation = Quaternion.Euler(12, i * 90, 0); Foto(go, $"l5_horizonte{i}"); }
+            UnityEngine.Object.Destroy(go.gameObject);
+            var m = Ambiente.Ativo.Meteo;
+            W($"noite {Ambiente.Ativo.Noite} nuvens {m.cloud_cover:0} chuva {m.precipitation:0.0} vis {m.visibility:0} vento {f.VentoDe:000}/{f.VentoKt:0} | {State(f)}");
+            foreach (var r in UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                if (r.sharedMaterial != null && r.sharedMaterial.shader.name == "FAB/Luzes" && r.transform.parent.name.StartsWith("Pista"))
+                    W($"luzes {r.transform.parent.name}/{r.name}: {r.GetComponent<MeshFilter>().sharedMesh.vertexCount / 4}");
+            var rw = BaseDb.Find(f.baseIcao).pistas[f.runwayIndex];
+            double rumo = rw.rumo_verdadeiro / 57.29578, antes = 2600;
+            double lat = rw.cabeceira_a.lat / 57.29578 - antes * Math.Cos(rumo) / FlightModel.RE;
+            f.Teleport(lat, rw.cabeceira_a.lon / 57.29578 - antes * Math.Sin(rumo) / (FlightModel.RE * Math.Cos(lat)), f.S.Z + 160, rumo, 85);
+            f.ThrottleOverride = 0.6; f.SetCockpit(true); Next(); return;
+        }
+        Level(f);
+        if (phase == 3) { if (dt > 11) { Tela("l6_final"); Next(); } return; }
+        if (phase == 4) { if (dt > 0.5) { f.SetCockpit(false); f.Input.HudVerde = false; Next(); } return; }
+        if (phase == 5) { if (dt > 2) { Tela("l7_sem_hud"); Next(); } return; }
+        if (dt > 1) Finish(0, "ambiente ok");
     }
 
     static readonly int[] Angulos = { 0, -45, -75, -100, -130, 45, 90, 130 };

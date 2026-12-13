@@ -31,7 +31,7 @@ namespace FABSim.Game
                         double rumo = (p.rumo_verdadeiro + ponta * 180) * D2R;
                         if (Math.Abs(Math.IEEERemainder(psi - rumo, 2 * Math.PI)) > 60 * D2R) continue;
                         double n = (lat - cab.lat) * D2R * FlightModel.RE, e = (lon - cab.lon) * D2R * FlightModel.RE * Math.Cos(s.Lat);
-                        double antes = -(n * Math.Cos(rumo) + e * Math.Sin(rumo)), lado = e * Math.Cos(rumo) - n * Math.Sin(rumo);
+                        double antes = (ponta == 0 ? p.thr_a_m : p.thr_b_m) - (n * Math.Cos(rumo) + e * Math.Sin(rumo)), lado = e * Math.Cos(rumo) - n * Math.Sin(rumo);
                         if (antes < -Toque || antes > Alcance) continue;
                         double lateral = Math.Atan2(lado, antes + p.comprimento_m) / D2R;
                         if (Math.Abs(lateral) >= menor) continue;

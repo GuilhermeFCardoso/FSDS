@@ -119,6 +119,8 @@ namespace FABSim.Game
         public static string AircraftId = Environment.GetEnvironmentVariable("FAB_AC") ?? "f39e", MissaoId = Environment.GetEnvironmentVariable("FAB_MISSAO") ?? "m04-defesa-da-hidreletrica", Dificuldade = "normal";
         public static readonly Dictionary<string, string> Stations = new Dictionary<string, string>();
         static string stationsFor;
+        public static Horario Horario = Enum.TryParse(Environment.GetEnvironmentVariable("FAB_HORA"), out Horario h) ? h : Horario.Atual;
+        public static TipoClima Clima = Enum.TryParse(Environment.GetEnvironmentVariable("FAB_CLIMA"), out TipoClima c) ? c : TipoClima.Real;
 
         public static readonly string[] Dificuldades = { "facil", "normal", "veterano" };
         public static string NomeDificuldade(string d) => d == "facil" ? "Fácil" : d == "veterano" ? "Veterano" : "Normal";

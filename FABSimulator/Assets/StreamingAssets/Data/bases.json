@@ -1,7 +1,7 @@
 {
  "versao": 1,
  "geracao": "2026-11-02",
- "observacao": "comprimento_m = publicado (OurAirports); comprimento_osm_m = calculado da geometria OSM. Cabeceiras e rumo verdadeiro derivados do OSM. Uso de simulacao, nao para navegacao real.",
+ "observacao": "comprimento_m, largura, piso, cabeceiras deslocadas e auxilios luminosos = ROTAER (AISWEB/DECEA); comprimento_osm_m = geometria OSM. Cabeceiras e rumo verdadeiro derivados do OSM. Uso de simulacao, nao para navegacao real.",
  "bases": [
   {
    "icao": "SBAN",
@@ -15,24 +15,34 @@
      "ident": "06L/24R",
      "cabeceira_a": {
       "ident": "06L",
-      "lat": -16.240843,
-      "lon": -48.975331
+      "lat": -16.238371,
+      "lon": -48.973245
      },
      "cabeceira_b": {
       "ident": "24R",
-      "lat": -16.212837,
-      "lon": -48.951704
+      "lat": -16.215309,
+      "lon": -48.95379
      },
      "comprimento_m": 3300,
      "comprimento_osm_m": 4008,
      "largura_m": 45,
      "rumo_verdadeiro": 39.0,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 30787911)"
      },
      "geometria_divergente": true,
-     "estimado": false
+     "estimado": false,
+     "parada_m": 354,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 2,
+     "papi_a": 2.6,
+     "papi_b": 2.6,
+     "eixo": false,
+     "zona_toque": false
     },
     {
      "ident": "06R/24L",
@@ -48,14 +58,23 @@
      },
      "comprimento_m": 2233,
      "comprimento_osm_m": 2253,
-     "largura_m": 22,
+     "largura_m": 22.5,
      "rumo_verdadeiro": 39.0,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 288077976)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 0,
+     "papi_b": 0,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -84,11 +103,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 4.9,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 19997695)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     },
     {
      "ident": "07/25",
@@ -107,11 +135,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 45.2,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 19997693)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 2,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -140,11 +177,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 62.8,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 34799124,785968251)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 1,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -173,11 +219,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 86.2,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 12302442,1065696938)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 150,
+     "als_a": 2,
+     "als_b": 1,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     },
     {
      "ident": "11R/29L",
@@ -196,11 +251,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 86.2,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 48958839,1065696937)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 150,
+     "als_a": 2,
+     "als_b": 2,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -229,11 +293,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 42.1,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 800983696)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 1,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -249,24 +322,34 @@
      "ident": "13/31",
      "cabeceira_a": {
       "ident": "13",
-      "lat": -29.940768,
-      "lon": -51.161145
+      "lat": -29.941801,
+      "lon": -51.157792
      },
      "cabeceira_b": {
       "ident": "31",
-      "lat": -29.951119,
-      "lon": -51.127537
+      "lat": -29.950086,
+      "lon": -51.13089
      },
      "comprimento_m": 2751,
      "comprimento_osm_m": 3437,
      "largura_m": 45,
      "rumo_verdadeiro": 109.6,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 13487276)"
      },
      "geometria_divergente": true,
-     "estimado": false
+     "estimado": false,
+     "parada_m": 343,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 0,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -282,24 +365,34 @@
      "ident": "9/27",
      "cabeceira_a": {
       "ident": "9",
-      "lat": -3.148567,
-      "lon": -59.996536
+      "lat": -3.148274,
+      "lon": -59.995367
      },
      "cabeceira_b": {
       "ident": "27",
-      "lat": -3.143503,
-      "lon": -59.976362
+      "lat": -3.143796,
+      "lon": -59.977531
      },
-     "comprimento_m": 2170,
+     "comprimento_m": 2042,
      "comprimento_osm_m": 2310,
      "largura_m": 45,
      "rumo_verdadeiro": 75.9,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 23955290)"
      },
      "geometria_divergente": true,
-     "estimado": false
+     "estimado": false,
+     "parada_m": 134,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 0,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -328,11 +421,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 99.0,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 19998381)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 2.98,
+     "papi_b": 0,
+     "eixo": false,
+     "zona_toque": false
     },
     {
      "ident": "16L/34R",
@@ -351,11 +453,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 141.1,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 19998382)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 0,
+     "eixo": false,
+     "zona_toque": false
     },
     {
      "ident": "16R/34L",
@@ -374,11 +485,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 141.2,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 183971015)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 3.01,
+     "papi_b": 0,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -407,11 +527,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 356.6,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 55356808)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -440,11 +569,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 24.1,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 40089639)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -460,24 +598,34 @@
      "ident": "02/20",
      "cabeceira_a": {
       "ident": "02",
-      "lat": -29.721751,
-      "lon": -53.688744
+      "lat": -29.720411,
+      "lon": -53.688675
      },
      "cabeceira_b": {
       "ident": "20",
-      "lat": -29.70555,
-      "lon": -53.687908
+      "lat": -29.70689,
+      "lon": -53.687977
      },
-     "comprimento_m": 1414,
+     "comprimento_m": 1505,
      "comprimento_osm_m": 1803,
      "largura_m": 30,
      "rumo_verdadeiro": 2.6,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 36912673)"
      },
      "geometria_divergente": true,
-     "estimado": false
+     "estimado": false,
+     "parada_m": 149,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 0,
+     "papi_b": 0,
+     "eixo": false,
+     "zona_toque": false
     },
     {
      "ident": "11/29",
@@ -496,11 +644,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 93.5,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 110663413)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "CONC",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 2,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -529,11 +686,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 74.4,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 12291112)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "CONC",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 2,
+     "als_b": 2,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": true,
+     "zona_toque": true
     },
     {
      "ident": "15/33",
@@ -552,11 +718,20 @@
      "largura_m": 47,
      "rumo_verdadeiro": 125.7,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 12291116,1356281630,1356281631)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 130,
+     "thr_b_m": 120,
+     "als_a": 2,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -585,11 +760,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 73.6,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 5367900,510285454,1388686363,1388686360,510285450)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 90,
+     "thr_b_m": 60,
+     "als_a": 2,
+     "als_b": 2,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": true,
+     "zona_toque": true
     },
     {
      "ident": "10R/28L",
@@ -608,11 +792,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 73.6,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 5367899,1388686342)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 2,
+     "als_b": 2,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": true,
+     "zona_toque": true
     }
    ]
   },
@@ -641,11 +834,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 127.9,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 10492703,1240952238)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 1,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -674,11 +876,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 90.1,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 281372114)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 2,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -702,16 +913,25 @@
       "lat": -8.139094,
       "lon": -34.918996
      },
-     "comprimento_m": 3007,
+     "comprimento_m": 2937,
      "comprimento_osm_m": 2946,
      "largura_m": 45,
      "rumo_verdadeiro": 161.9,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 22732877)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -735,16 +955,25 @@
       "lat": -12.905829,
       "lon": -38.308986
      },
-     "comprimento_m": 3005,
+     "comprimento_m": 3003,
      "comprimento_osm_m": 3004,
      "largura_m": 45,
      "rumo_verdadeiro": 78.3,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 12331758,1062856298,1062856300)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 120,
+     "thr_b_m": 120,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     },
     {
      "ident": "17/35",
@@ -758,16 +987,25 @@
       "lat": -12.918896,
       "lon": -38.335445
      },
-     "comprimento_m": 1520,
+     "comprimento_m": 1518,
      "comprimento_osm_m": 1532,
      "largura_m": 45,
      "rumo_verdadeiro": 143.9,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 12331757)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 3.5,
+     "papi_b": 0,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -796,11 +1034,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 91.3,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 13487289)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 2,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": true,
+     "zona_toque": false
     }
    ]
   },
@@ -816,24 +1063,34 @@
      "ident": "13/31",
      "cabeceira_a": {
       "ident": "13",
-      "lat": -3.772877,
-      "lon": -38.545441
+      "lat": -3.773012,
+      "lon": -38.544937
      },
      "cabeceira_b": {
       "ident": "31",
-      "lat": -3.779569,
-      "lon": -38.520452
+      "lat": -3.779434,
+      "lon": -38.520956
      },
      "comprimento_m": 2755,
      "comprimento_osm_m": 2871,
      "largura_m": 45,
      "rumo_verdadeiro": 105.0,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 24330814)"
      },
      "geometria_divergente": true,
-     "estimado": false
+     "estimado": false,
+     "parada_m": 58,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -862,11 +1119,20 @@
      "largura_m": 45,
      "rumo_verdadeiro": 138.9,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, ways 5121266)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "piso": "ASPH",
+     "thr_a_m": 0,
+     "thr_b_m": 0,
+     "als_a": 2,
+     "als_b": 0,
+     "papi_a": 3,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   },
@@ -882,24 +1148,34 @@
      "ident": "18/36",
      "cabeceira_a": {
       "ident": "18",
-      "lat": -25.399276,
-      "lon": -49.234588
+      "lat": -25.39997,
+      "lon": -49.234276
      },
      "cabeceira_b": {
       "ident": "36",
-      "lat": -25.410838,
-      "lon": -49.229389
+      "lat": -25.410144,
+      "lon": -49.229701
      },
-     "comprimento_m": 1390,
+     "comprimento_m": 1221,
      "comprimento_osm_m": 1388,
-     "largura_m": 30,
+     "largura_m": 31,
      "rumo_verdadeiro": 157.9,
      "fonte": {
-      "dimensoes": "OurAirports",
+      "dimensoes": "ROTAER (AISWEB/DECEA)",
       "cabeceiras_e_rumo": "OpenStreetMap (aeroway=runway, way 24897763)"
      },
      "geometria_divergente": false,
-     "estimado": false
+     "estimado": false,
+     "parada_m": 83,
+     "piso": "ASPH",
+     "thr_a_m": 36,
+     "thr_b_m": 45,
+     "als_a": 0,
+     "als_b": 0,
+     "papi_a": 3.65,
+     "papi_b": 3,
+     "eixo": false,
+     "zona_toque": false
     }
    ]
   }

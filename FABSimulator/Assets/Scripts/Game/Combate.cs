@@ -139,7 +139,6 @@ namespace FABSim.Game
             SyncPlayer();
             F.Rig?.Armar(GameSession.Stations);
             Radio = new RadioDirector(this, b, rw);
-            if (Missao.Noite) F.Noite();
             if (Missao.Rapto) Radio.Diz("Controle", $"{{indicativo}}, alerta máximo. Helicópteros dos EUA decolaram {origemRapto} rumo a Brasília. Querem o presidente. Decole e intercepte.");
             double capacidade = F.Ac.FuelMax + GameSession.ExtraFuel();
             if (Plano != null) CarregarPlano(capacidade);

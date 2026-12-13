@@ -13,7 +13,7 @@ namespace FABSim.Game
         Canhao, Atirar, ProximaArma, ArmaAnterior, ProximoAlvo, Flare, MasterArm, Alijar,
         Trem, FlapsMais, FlapsMenos, Aerofreio, FreioRodas, Estacionamento, Reverso, CompensarCabrar, CompensarPicar, Motor, Farol, Sonda,
         Piloto, ProaMenos, ProaMais, AltMenos, AltMais, VelMenos, VelMais, SeguirRota,
-        Camera, OlharEsquerda, OlharDireita, OlharCima, OlharBaixo, ZoomMais, ZoomMenos, Pagina, Mapa, Pausa, Reiniciar,
+        Camera, OlharEsquerda, OlharDireita, OlharCima, OlharBaixo, ZoomMais, ZoomMenos, Pagina, Mapa, Pausa, Reiniciar, Hud,
     }
 
     public enum EixoVoo { Arfagem, Rolagem, Leme, Potencia, Aerofreio }
@@ -60,6 +60,7 @@ namespace FABSim.Game
             [Acao.OlharCima] = ("Olhar para cima", Key.Numpad8), [Acao.OlharBaixo] = ("Olhar para baixo", Key.Numpad2),
             [Acao.ZoomMais] = ("Aproximar", Key.PageUp), [Acao.ZoomMenos] = ("Afastar", Key.PageDown),
             [Acao.Pagina] = ("Próxima página das telas", Key.M), [Acao.Mapa] = ("Mapa", Key.N),
+            [Acao.Hud] = ("Mostrar ou ocultar o HUD", Key.O),
             [Acao.Pausa] = ("Pausa", Key.Escape), [Acao.Reiniciar] = ("Reiniciar missão", Key.R),
         };
 

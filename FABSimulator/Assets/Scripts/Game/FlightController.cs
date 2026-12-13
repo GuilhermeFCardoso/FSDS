@@ -53,14 +53,16 @@ namespace FABSim.Game
         public FittedModel Fit => fit;
         public double VentoDe { get; private set; }
         public double VentoKt { get; private set; }
-        Env clima;
+        readonly Env clima = new Env();
 
-        void SortearVento(double kt, double rumoPista)
+        void SortearVento(double kt, double rumoPista) =>
+            DefinirVento(kt > 0 ? kt : UnityEngine.Random.Range(3, 11), (rumoPista + UnityEngine.Random.Range(-40f, 40f) + 360) % 360);
+
+        public void DefinirVento(double kt, double de)
         {
-            VentoKt = kt > 0 ? kt : UnityEngine.Random.Range(3, 11);
-            VentoDe = (rumoPista + UnityEngine.Random.Range(-40f, 40f) + 360) % 360;
-            double ms = VentoKt / FlightModel.KT;
-            clima = new Env { Wn = -ms * Math.Cos(VentoDe * D2R), We = -ms * Math.Sin(VentoDe * D2R), Sigma = 0.2 + VentoKt * 0.05 };
+            VentoKt = kt; VentoDe = de;
+            double ms = kt / FlightModel.KT;
+            clima.Wn = -ms * Math.Cos(de * D2R); clima.We = -ms * Math.Sin(de * D2R); clima.Sigma = 0.2 + kt * 0.05;
         }
 
         public void Teleport(double lat, double lon, double z, double hdg, double v)
@@ -165,7 +167,12 @@ namespace FABSim.Game
             georeference.SetOriginLongitudeLatitudeHeight(startLon * R2D, startLat * R2D, b.elevacao_m);
             anchor.longitudeLatitudeHeight = new double3(startLon * R2D, startLat * R2D, InicioNoAr ? 9000 : b.elevacao_m + 100);
             anchor.rotationEastUpNorth = Quaternion.Euler(0, (float)(startHdg * R2D), 0);
-            SortearVento(GameData.Missao(GameSession.MissaoId)?.clima?.vento_kt ?? 0, InicioNoAr ? startHdg * R2D : rw.rumo_verdadeiro);
+            var missao = GameData.Missao(GameSession.MissaoId);
+            Status = "Consultando o tempo…";
+            var meteo = await Ambiente.Buscar(startLat * R2D, startLon * R2D);
+            var ambiente = Ambiente.Criar(this, meteo, missao?.Noite == true, startLat * R2D, startLon * R2D, b.elevacao_m);
+            if (GameSession.Clima == TipoClima.Real && meteo != null) DefinirVento(meteo.wind_speed_10m, meteo.wind_direction_10m);
+            else SortearVento(missao?.clima?.vento_kt ?? 0, InicioNoAr ? startHdg * R2D : rw.rumo_verdadeiro);
             if (InicioNoAr)
             {
                 Status = "Carregando o terreno…";
@@ -194,7 +201,12 @@ namespace FABSim.Game
         async System.Threading.Tasks.Task BuildBase(BaseData b)
         {
             builtBases.Add(b.icao);
-            foreach (var r in b.pistas) runways.Add(await RunwayBuilder.Build(terrain, georeference, r, b.elevacao_m));
+            var novas = new List<BuiltRunway>();
+            foreach (var r in b.pistas) novas.Add(await RunwayBuilder.Build(terrain, georeference, r, b.elevacao_m));
+            runways.AddRange(novas);
+            bool acesas = Ambiente.Ativo != null && Ambiente.Ativo.LuzesAcesas;
+            foreach (var r in novas) Balizamento.Pista(r, acesas);
+            if (acesas) Balizamento.Patios(terrain, novas);
         }
 
         async void BuildNearbyBases()
@@ -233,22 +245,6 @@ namespace FABSim.Game
             }
             if (Input.ToggleArm && TemArmamento) { MasterArm = !MasterArm; Aviso(MasterArm ? "Armamento ARMADO" : "Armamento SEGURO"); }
             if (Input.Jettison && TemArmamento) combate?.Alijar();
-        }
-
-        public void Noite()
-        {
-            var sol = GameObject.Find("Sol")?.GetComponent<Light>();
-            if (sol != null)
-            {
-                sol.transform.rotation = Quaternion.Euler(38, 210, 0);
-                sol.color = new Color(0.62f, 0.72f, 1f);
-                sol.intensity = 0.6f;
-            }
-            var perfil = FindFirstObjectByType<Volume>()?.profile;
-            if (perfil == null) return;
-            if (!perfil.TryGet(out Exposure exp)) exp = perfil.Add<Exposure>(true);
-            exp.mode.Override(ExposureMode.Fixed);
-            exp.fixedExposure.Override(-1.6f);
         }
 
         public void AlternarPiloto()
@@ -384,7 +380,7 @@ namespace FABSim.Game
             float seaWorld = (float)(model.position.y - S.Z) + ancoraNuvens.sqrMagnitude / (2000f * raio);
             skyEnv.centerMode.Override(VisualEnvironment.PlanetMode.Manual);
             skyEnv.planetCenter.Override(new Vector3(ancoraNuvens.x / 1000f, -raio + seaWorld / 1000f, ancoraNuvens.y / 1000f));
-            if (skyFog != null) { skyFog.baseHeight.Override(seaWorld); skyFog.maximumHeight.Override(seaWorld + 6000f); }
+            if (skyFog != null) { skyFog.baseHeight.Override(seaWorld); skyFog.maximumHeight.Override(seaWorld + (Ambiente.Ativo?.TopoNeblina ?? 6000f)); }
         }
 
         void Spawn()

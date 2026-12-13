@@ -7,6 +7,8 @@ Dados de aeródromos e pistas usados em `FABSimulator/Assets/StreamingAssets/Dat
 - **OpenStreetMap:** © colaboradores do OpenStreetMap, dados sob a licença Open Database License (ODbL) 1.0. https://www.openstreetmap.org/copyright
   Consulta feita pela API Overpass (`aeroway=runway`) em 2026-11-02. Os campos `cabeceira_a`, `cabeceira_b`, `rumo_verdadeiro` e `comprimento_osm_m` derivam da geometria do OSM.
 - **OurAirports:** nomes, coordenadas do aeródromo, elevação, comprimento e largura publicados das pistas. Dados dedicados ao domínio público. https://davidmegginson.github.io/ourairports-data/
+- **ROTAER (AISWEB/DECEA):** comprimento, largura, piso, cabeceiras deslocadas e auxílios luminosos de cada pista, consultados em 2026-12-13. https://aisweb.decea.mil.br
+- **Consultados durante o jogo:** tempo atual de [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0, uso não comercial); ruas, pistas de táxi e pátios de [OpenFreeMap](https://openfreemap.org) © OpenMapTiles, dados © colaboradores do OpenStreetMap; luzes noturnas da imagem Black Marble do NASA GIBS; relevo dos Terrain Tiles da AWS Open Data (Mapzen).
 
 > Atenção jurídica (revisar antes de distribuir): o ODbL exige que uma base de dados derivada seja disponibilizada sob a mesma licença. `bases.json` mistura dados do OSM e do OurAirports e deve ser tratado como base derivada se for distribuído publicamente. Isto não é parecer jurídico.
 

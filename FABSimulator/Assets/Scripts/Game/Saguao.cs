@@ -279,20 +279,38 @@ namespace FABSim.Game
             }
             bool forced = d.dificuldade_minima == "veterano";
             string dif = forced ? "veterano" : GameSession.Dificuldade;
-            var box = new VisualElement(); box.style.flexDirection = FlexDirection.Row; box.style.marginTop = 16;
-            foreach (var x in GameSession.Dificuldades)
+            Opcoes("Dificuldade", Array.ConvertAll(GameSession.Dificuldades, GameSession.NomeDificuldade), Array.IndexOf(GameSession.Dificuldades, dif),
+                forced ? (Action<int>)null : i => GameSession.Dificuldade = GameSession.Dificuldades[i]);
+            if (forced) Lbl(right, "Esta missão exige dificuldade Veterano: F-22 Raptor em combate.", 14, Amb).style.marginTop = 8;
+            Opcoes("Horário  (X / H)", new[] { "Atual", "Dia", "Noite" }, (int)(d.Noite ? Horario.Noite : GameSession.Horario),
+                d.Noite ? (Action<int>)null : i => GameSession.Horario = (Horario)i);
+            Opcoes("Tempo  (Y / T)", new[] { "Atual", "Limpo", "Nublado", "Chuva" }, (int)GameSession.Clima, i => GameSession.Clima = (TipoClima)i);
+            if (GameSession.Clima == TipoClima.Real) Lbl(right, "Tempo real do local: Open-Meteo.com", 12, new Color(.55f, .62f, .7f)).style.marginTop = 4;
+            Botao(right, Livre ? "PLANEJAR VOO" : "DECOLAR", Verde);
+        }
+
+        void Opcoes(string titulo, string[] nomes, int sel, Action<int> escolher)
+        {
+            var box = new VisualElement(); box.style.flexDirection = FlexDirection.Row; box.style.alignItems = Align.Center; box.style.marginTop = 12;
+            Lbl(box, titulo, 14, Azul, true).style.width = 130;
+            for (int i = 0; i < nomes.Length; i++)
             {
-                string dd = x;
-                bool on = x == dif;
-                var b = new Label(GameSession.NomeDificuldade(x));
+                int k = i;
+                bool on = i == sel;
+                var b = new Label(nomes[i]);
                 b.style.fontSize = 16; b.style.color = on ? Color.black : Color.white; b.style.backgroundColor = on ? Azul : new Color(1, 1, 1, 0.08f);
-                b.style.paddingLeft = 14; b.style.paddingRight = 14; b.style.paddingTop = 7; b.style.paddingBottom = 7; b.style.marginRight = 6;
-                if (!forced) b.RegisterCallback<ClickEvent>(_ => { GameSession.Dificuldade = dd; Build(); });
+                b.style.paddingLeft = 12; b.style.paddingRight = 12; b.style.paddingTop = 7; b.style.paddingBottom = 7; b.style.marginRight = 6;
+                if (escolher != null) b.RegisterCallback<ClickEvent>(_ => { escolher(k); Build(); });
                 box.Add(b);
             }
             right.Add(box);
-            if (forced) Lbl(right, "Esta missão exige dificuldade Veterano: F-22 Raptor em combate.", 14, Amb).style.marginTop = 8;
-            Botao(right, Livre ? "PLANEJAR VOO" : "DECOLAR", Verde);
+        }
+
+        void AlternarAmbiente(bool horario)
+        {
+            if (horario) GameSession.Horario = (Horario)(((int)GameSession.Horario + 1) % 3);
+            else GameSession.Clima = (TipoClima)(((int)GameSession.Clima + 1) % 4);
+            Build();
         }
 
         static bool Livre => GameSession.MissaoId == "voo-livre";
@@ -426,6 +444,8 @@ namespace FABSim.Game
                 if (pad.buttonSouth.wasPressedThisFrame) Next();
                 if (pad.buttonEast.wasPressedThisFrame) Back();
                 if (Tela == 3 && pad.buttonNorth.wasPressedThisFrame) AbrirMapa();
+                else if (Tela == 2 && pad.buttonWest.wasPressedThisFrame) AlternarAmbiente(true);
+                else if (Tela == 2 && pad.buttonNorth.wasPressedThisFrame) AlternarAmbiente(false);
             }
             if (kb != null)
             {
@@ -436,6 +456,8 @@ namespace FABSim.Game
                 if (kb.enterKey.wasPressedThisFrame) Next();
                 if (kb.escapeKey.wasPressedThisFrame) Back();
                 if (Tela == 3 && kb.mKey.wasPressedThisFrame) AbrirMapa();
+                if (Tela == 2 && kb.hKey.wasPressedThisFrame) AlternarAmbiente(true);
+                if (Tela == 2 && kb.tKey.wasPressedThisFrame) AlternarAmbiente(false);
             }
         }
     }
